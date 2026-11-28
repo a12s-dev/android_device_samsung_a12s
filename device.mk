@@ -53,9 +53,6 @@ PRODUCT_PACKAGES += android.hardware.security.keymint-service
 # Installed before the common tree so this cass.rc wins.
 PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/cass.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/cass.rc
 
-# keymaster@4.0 is excluded from the manifest while software KeyMint runs;
-# keep its service disabled so it does not crash-loop.
-PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/init.a12s.keymaster.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.a12s.keymaster.rc
 
 # Device overlays, before the common inherit so they win.
 DEVICE_PACKAGE_OVERLAYS += device/samsung/a12s/overlay
