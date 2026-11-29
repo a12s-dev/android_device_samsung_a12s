@@ -1,0 +1,27 @@
+From ac5f6ebe391c44d65d74804e5ddf52a5b090e1d2 Mon Sep 17 00:00:00 2001
+From: varifocal <varifocall@gmail.com>
+Date: Sun, 29 Nov 2026 12:07:55 +0000
+Subject: [PATCH] a12s: default blur toggle state off (DISABLE_WINDOW_BLURS
+ default 1)
+
+Change-Id: I8c1fab4d6a067de0f6be50150661b3fcef7f2207
+---
+ .../settings/development/EnableBlursPreferenceController.java   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/com/android/settings/development/EnableBlursPreferenceController.java b/src/com/android/settings/development/EnableBlursPreferenceController.java
+index edf85fed9b3..679bd8476cf 100644
+--- a/src/com/android/settings/development/EnableBlursPreferenceController.java
++++ b/src/com/android/settings/development/EnableBlursPreferenceController.java
+@@ -68,7 +68,7 @@ public final class EnableBlursPreferenceController extends DeveloperOptionsPrefe
+     @Override
+     public void updateState(Preference preference) {
+         boolean isEnabled = Settings.Global.getInt(mContext.getContentResolver(),
+-                    Settings.Global.DISABLE_WINDOW_BLURS, 0) == 0;
++                    Settings.Global.DISABLE_WINDOW_BLURS, 1) == 0;
+         ((TwoStatePreference) mPreference).setChecked(isEnabled);
+     }
+ 
+-- 
+2.43.0
+

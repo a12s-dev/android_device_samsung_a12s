@@ -1,0 +1,26 @@
+From 35dfe1ced9291178956af5eb50c26f5dfee717da Mon Sep 17 00:00:00 2001
+From: varifocal <varifocall@gmail.com>
+Date: Sun, 29 Nov 2026 12:07:53 +0000
+Subject: [PATCH] a12s: default window blurs off (DISABLE_WINDOW_BLURS default
+ 1)
+
+Change-Id: I8bacc064f48889b5d8b28f3580fcf2f7827851fc
+---
+ services/core/java/com/android/server/wm/BlurController.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/services/core/java/com/android/server/wm/BlurController.java b/services/core/java/com/android/server/wm/BlurController.java
+index 3ef31acd8365..09119808e83c 100644
+--- a/services/core/java/com/android/server/wm/BlurController.java
++++ b/services/core/java/com/android/server/wm/BlurController.java
+@@ -145,6 +145,6 @@ final class BlurController {
+ 
+     private boolean getBlurDisabledSetting() {
+         return Settings.Global.getInt(mContext.getContentResolver(),
+-                Settings.Global.DISABLE_WINDOW_BLURS, 0) == 1;
++                Settings.Global.DISABLE_WINDOW_BLURS, 1) == 1;
+     }
+ }
+-- 
+2.43.0
+
