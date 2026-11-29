@@ -49,3 +49,6 @@ BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
 
 # Device vendor sepolicy
 BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
+
+## Phase 3: stock A12s runs OpenGL ES (SkiaGL), not Vulkan
+TARGET_USES_VULKAN := false
