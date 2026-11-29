@@ -41,7 +41,7 @@ PRODUCT_COPY_FILES += \
     device/samsung/a12s/tee/tee/driver/00000000-0000-0000-0000-564c544b4456:$(TARGET_COPY_OUT_VENDOR)/tee/driver/00000000-0000-0000-0000-564c544b4456 \
     device/samsung/a12s/tee/tee/tui/resolution_common/ID00000100:$(TARGET_COPY_OUT_VENDOR)/tee/tui/resolution_common/ID00000100
 
-# Bring-up only: fstab without /data encryption. Must precede the a21s-common
+# Bring-up only: fstab without /data encryption. Must precede the a12s-common
 # inherit so the first PRODUCT_COPY_FILES entry for each destination wins.
 # Bring-up only: teegris rc without the tzdaemon wait_for_prop (see report).
 PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/teegris_v4.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/teegris_v4.rc
@@ -54,7 +54,7 @@ PRODUCT_PACKAGES += android.hardware.security.keymint-service
 
 # Bring-up only (rom36c): disable cass (VaultKeeper TA needs the absent PA
 # component, see configs/init/vaultkeeper_common.rc). Must precede the
-# a21s-common inherit so this cass.rc wins over a21s-common's.
+# a12s-common inherit so this cass.rc wins over a12s-common's.
 PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/cass.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/cass.rc
 
 # Bring-up only: keymaster@4.0 TEE HAL is excluded from the manifest while we
@@ -63,20 +63,20 @@ PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/cass.rc:$(TARGET_COPY_OUT
 PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/init.a12s.keymaster.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.a12s.keymaster.rc
 
 # ADDENDUM 6: a12s powerhint so INTERACTION (touch) boosts CPU + MIF like the
-# stock touch booster (CPU 1157000, MIF 1014000), which a21s-common omits.
-# Must precede the a21s-common inherit so this file wins.
+# stock touch booster (CPU 1157000, MIF 1014000), which a12s-common omits.
+# Must precede the a12s-common inherit so this file wins.
 PRODUCT_COPY_FILES += device/samsung/a12s/configs/power/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json
 
-$(call inherit-product, device/samsung/a21s-common/common.mk)
+$(call inherit-product, device/samsung/a12s-common/common.mk)
 
 
 # Setup dalvik vm configs
 $(call inherit-product, frameworks/native/build/phone-xhdpi-4096-dalvik-heap.mk)
 
 # NFC
-# The A12 (SM-A127F) has no NFC hardware. The a21s device tree enables NFC
-# through configs/nfc and the a21s device vendor makefile
-# (vendor/samsung/a21s/a21s-vendor.mk) installs NFC firmware only, so neither
+# The A12 (SM-A127F) has no NFC hardware. The a12s device tree enables NFC
+# through configs/nfc and the a12s device vendor makefile
+# (vendor/samsung/a12s/a12s-vendor.mk) installs NFC firmware only, so neither
 # is inherited for a12s.
 
 # Fingerprint device permissions and the biometrics data directory.
@@ -84,6 +84,6 @@ PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/init.a12s.rc:$(TARGET_COP
 
 # Bring-up only: periodic log dumper script.
 
-## Device overlays (win over a21s-common for user-visible values)
+## Device overlays (win over a12s-common for user-visible values)
 DEVICE_PACKAGE_OVERLAYS += device/samsung/a12s/overlay
 
