@@ -11,3 +11,13 @@ persist.vendor.recovery_update=true
 
 ## Bluetooth name
 bluetooth.device.default_name=Galaxy A12
+
+## Phase 3: renderer + SF tuning (SkiaGL like stock A12s)
+debug.hwui.renderer=skiagl
+debug.renderengine.backend=skiaglthreaded
+debug.sf.disable_backpressure=1
+
+## Phase 3: dalvik heap (match stock A12s XJ5)
+dalvik.vm.heaptargetutilization=0.75
+dalvik.vm.heapminfree=512k
+dalvik.vm.heapmaxfree=8m
