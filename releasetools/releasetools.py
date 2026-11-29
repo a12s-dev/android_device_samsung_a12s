@@ -40,7 +40,7 @@ def AddImage(info, basename, dest):
   info.script.AppendExtra('package_extract_file("%s", "%s");' % (name, dest))
 
 def OTA_Assertions(info):
-  # a12s: the a21s bootloader binary version assert does not apply here.
+  # a12s: the a12s bootloader binary version assert does not apply here.
   return
 
 def PrintInfo(info, dest):

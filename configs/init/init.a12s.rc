@@ -13,7 +13,7 @@ on boot
     chown system radio /sys/class/fingerprint/fingerprint/wuhbtest
     chown system radio /sys/class/fingerprint/fingerprint/rb
     mkdir /data/vendor/biometrics 0770 system system
-    ## Rear4 (macro) camera sysfs permissions (a21s-common covers rear/rear2/rear3)
+    ## Rear4 (macro) camera sysfs permissions (a12s-common covers rear/rear2/rear3)
     chown system radio /sys/class/camera/rear/rear4_camfw
     chown system radio /sys/class/camera/rear/rear4_camfw_full
     chown system radio /sys/class/camera/rear/rear4_checkfw_user
