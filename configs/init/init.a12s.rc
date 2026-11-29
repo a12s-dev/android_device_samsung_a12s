@@ -13,3 +13,7 @@ on boot
     chown system radio /sys/class/fingerprint/fingerprint/wuhbtest
     chown system radio /sys/class/fingerprint/fingerprint/rb
     mkdir /data/vendor/biometrics 0770 system system
+
+on property:sys.boot_completed=1
+    write /dev/cpuset/background/cpus 0-2
+    write /proc/sys/vm/min_free_order_shift 4
