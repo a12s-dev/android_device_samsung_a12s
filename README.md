@@ -1,6 +1,6 @@
 # Samsung Galaxy A12 (SM-A127F) - a12s
 
-LineageOS 23.2 device tree for the Samsung Galaxy A12 (SM-A127F), Exynos 850.
+LineageOS 24.0 device tree for the Samsung Galaxy A12 (SM-A127F), Exynos 850.
 
 ## Device
 
