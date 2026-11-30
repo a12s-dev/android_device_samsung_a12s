@@ -1,9 +1,9 @@
 # Copyright (C) 2026 The LineageOS Project
 #
-# Fingerprint device permissions and the biometrics data directory, moved out
-# of the removed bring-up rc.
+# SPDX-License-Identifier: Apache-2.0
 
 on boot
+    # Fingerprint device permissions and biometrics data directory
     chmod 0660 /dev/goodix_fp
     chown system system /dev/goodix_fp
     chown system radio /sys/class/fingerprint/fingerprint/position
@@ -13,7 +13,8 @@ on boot
     chown system radio /sys/class/fingerprint/fingerprint/wuhbtest
     chown system radio /sys/class/fingerprint/fingerprint/rb
     mkdir /data/vendor/biometrics 0770 system system
-    ## Rear4 (macro) camera sysfs permissions (a12s-common covers rear/rear2/rear3)
+
+    # Rear4 (macro) camera sysfs permissions
     chown system radio /sys/class/camera/rear/rear4_camfw
     chown system radio /sys/class/camera/rear/rear4_camfw_full
     chown system radio /sys/class/camera/rear/rear4_checkfw_user
@@ -23,11 +24,6 @@ on boot
     chown cameraserver cameraserver /sys/class/camera/rear/rear4_sensorid
     chown system radio /sys/class/camera/rear/rear4_moduleid
 
-on property:sys.boot_completed=1
-    write /dev/cpuset/background/cpus 0-2
-    write /proc/sys/vm/min_free_order_shift 4
-
-on boot
     # Fast Mali-G52 DVFS ramp and keep GPU awake between animation frames
     write /sys/devices/platform/11500000.mali/highspeed_clock 754000
     write /sys/devices/platform/11500000.mali/highspeed_load 65
@@ -35,11 +31,14 @@ on boot
     write /sys/devices/platform/11500000.mali/polling_speed 16
     write /sys/kernel/gpu/gpu_poweroff_delay 100
 
-    # Kernel touch IRQ booster for zero-latency first-frame response
+    # Kernel touch IRQ booster
     write /sys/class/input_booster/touch/head "130 1456000 1456000 1352000 0 1 1"
     write /sys/class/input_booster/touch/tail "300 1157000 1157000 1014000 0 1 1"
 
 on property:sys.boot_completed=1
+    write /dev/cpuset/background/cpus 0-2
+    write /proc/sys/vm/min_free_order_shift 4
+
     # eMMC 5.1 I/O queue and VM tuning
     write /sys/block/mmcblk0/queue/nr_requests 128
     write /sys/block/mmcblk0/queue/iostats 0
