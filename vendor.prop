@@ -29,3 +29,8 @@ dalvik.vm.heapmaxfree=8m
 ro.surface_flinger.vsync_event_phase_offset_ns=0
 ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
 debug.hwui.use_hint_manager=true
+
+## Vibrator tuning (COINDC ERM motor - crisp gentle haptics)
+ro.vendor.vibrator_hal.click_duration=14
+ro.vendor.vibrator_hal.tick_duration=8
+ro.vendor.vibrator_hal.texture_tick_duration=6

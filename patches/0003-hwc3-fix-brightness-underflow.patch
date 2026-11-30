@@ -1,8 +1,8 @@
 diff --git a/base/libhwc2.1/display/ExynosDisplay.cpp b/base/libhwc2.1/display/ExynosDisplay.cpp
-index 8f4b904..38e0106 100644
+index 8f4b904..9d5593d 100644
 --- a/base/libhwc2.1/display/ExynosDisplay.cpp
 +++ b/base/libhwc2.1/display/ExynosDisplay.cpp
-@@ -3312,16 +3312,15 @@ int32_t ExynosDisplay::setDisplayBrightness(float brightness) {
+@@ -3312,16 +3312,16 @@ int32_t ExynosDisplay::setDisplayBrightness(float brightness) {
      if (!mBrightnessOfs.is_open())
          return HWC2_ERROR_UNSUPPORTED;
  
@@ -18,9 +18,39 @@ index 8f4b904..38e0106 100644
          scaledBrightness = std::max(scaledBrightness, (uint32_t)MINIMUM_DISPLAY_BRIGHTNESS);
 -    }
  #endif
++        mSavedBrightness = scaledBrightness;
 +    }
  
 +    mBrightnessOfs.clear();
      mBrightnessOfs.seekp(std::ios_base::beg);
      mBrightnessOfs << std::to_string(scaledBrightness);
      mBrightnessOfs.flush();
+diff --git a/base/libhwc2.1/display/ExynosDisplay.h b/base/libhwc2.1/display/ExynosDisplay.h
+index 1fcca36..3f5aad2 100644
+--- a/base/libhwc2.1/display/ExynosDisplay.h
++++ b/base/libhwc2.1/display/ExynosDisplay.h
+@@ -481,6 +481,7 @@ class ExynosDisplay : public ExynosVsyncHandler {
+     hiberState_t mHiberState;
+     std::ofstream mBrightnessOfs;
+     uint32_t mMaxBrightness;
++    uint32_t mSavedBrightness = 0;
+ 
+     hwc_vsync_period_change_constraints_t mVsyncPeriodChangeConstraints;
+     hwc_vsync_period_change_timeline_t mVsyncAppliedTimeLine;
+diff --git a/base/libhwc2.1/primarydisplay/ExynosPrimaryDisplay.cpp b/base/libhwc2.1/primarydisplay/ExynosPrimaryDisplay.cpp
+index 67fdd42..958561d 100644
+--- a/base/libhwc2.1/primarydisplay/ExynosPrimaryDisplay.cpp
++++ b/base/libhwc2.1/primarydisplay/ExynosPrimaryDisplay.cpp
+@@ -226,6 +226,12 @@ int32_t ExynosPrimaryDisplay::setPowerOn() {
+         (mPowerModeState == HWC2_POWER_MODE_OFF) ||
+         (mPowerModeState == HWC2_POWER_MODE_DOZE_SUSPEND)) {
+         mDisplayInterface->setPowerMode(HWC2_POWER_MODE_ON);
++        if (mBrightnessOfs.is_open() && mSavedBrightness > 0) {
++            mBrightnessOfs.clear();
++            mBrightnessOfs.seekp(std::ios_base::beg);
++            mBrightnessOfs << std::to_string(mSavedBrightness);
++            mBrightnessOfs.flush();
++        }
+     }
+ 
+     hwc2_power_mode_t prevModeState = mPowerModeState;
