@@ -15,4 +15,5 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/lineage_a12s.mk
+    $(LOCAL_DIR)/lineage_a12s.mk \
+    $(LOCAL_DIR)/evolution_a12s.mk
