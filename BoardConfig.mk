@@ -23,6 +23,7 @@ DEVICE_PATH := device/samsung/a12s
 
 ## Bring-up only (rom29): drop the TEE keymaster 4.0 HAL from the device manifest
 ## and use our own manifest that omits it, while we run software KeyMint.
+DEVICE_MANIFEST_FILE := $(filter-out device/samsung/a12s-common/manifest.xml,$(DEVICE_MANIFEST_FILE)) $(DEVICE_PATH)/configs/vintf/manifest.xml
 
 ## OTA TARGET
 TARGET_OTA_ASSERT_DEVICE := a12s
@@ -51,17 +52,3 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
 ## Phase 3: stock A12s runs OpenGL ES (SkiaGL), not Vulkan
 TARGET_USES_VULKAN := false
-
-# Camera (a12s): S5KGM2 main, GC5035 ultrawide (Back_3), GC02M1 depth (Back_2), SR846 front
-$(call soong_config_set_bool,samsungCameraVars,usage_64bit,true)
-$(call soong_config_set,exynos_camera,target_soc_base,exynos3830)
-$(call soong_config_set,exynos_camera,back_camera_sensor,SENSOR_NAME_S5KGM2)
-$(call soong_config_set,exynos_camera,back_2_camera_sensor,SENSOR_NAME_GC02M1)
-$(call soong_config_set,exynos_camera,back_3_camera_sensor,SENSOR_NAME_GC5035)
-$(call soong_config_set,exynos_camera,front_camera_sensor,SENSOR_NAME_SR846)
-$(call soong_config_set,exynos_camera,back_camera_rotation,90)
-$(call soong_config_set,exynos_camera,front_camera_rotation,270)
-$(call soong_config_set,exynos_camera,secure_camera_rotation,0)
-$(call soong_config_set_bool,exynos_camera,use_camera_exynos3830_meta,true)
-$(call soong_config_set_bool,exynos_camera,uses_slsi_plugin,true)
-$(call soong_config_set_bool,exynos_camera,uses_slsi_vendor_tags,true)
