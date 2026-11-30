@@ -24,3 +24,8 @@ debug.sf.high_fps_late_sf_phase_offset_ns=0
 dalvik.vm.heaptargetutilization=0.75
 dalvik.vm.heapminfree=512k
 dalvik.vm.heapmaxfree=8m
+
+## Smooth blur + UI frame pacing (stock SF VSync offsets + HWUI ADPF hints)
+ro.surface_flinger.vsync_event_phase_offset_ns=0
+ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
+debug.hwui.use_hint_manager=true
