@@ -52,3 +52,7 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
 ## Phase 3: stock A12s runs OpenGL ES (SkiaGL), not Vulkan
 TARGET_USES_VULKAN := false
+
+## Stock A12s Android 13 Mali r38p1 uses native gralloc4 handles (not A21s gralloc3 compat)
+BOARD_GRALLOC4_LEGACY_V3_HANDLE := false
+$(call soong_config_set_bool,arm_gralloc,gralloc3_compat_handle,false)
