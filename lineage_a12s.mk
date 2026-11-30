@@ -27,9 +27,6 @@ $(call inherit-product, device/samsung/a12s/device.mk)
 TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
 
-## Unofficial build id, shows in the version and zip name
-TARGET_UNOFFICIAL_BUILD_ID := varifocal
-
 ## Inherit some common Lineage stuff
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
