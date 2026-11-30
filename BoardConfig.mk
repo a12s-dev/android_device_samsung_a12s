@@ -1,31 +1,28 @@
 #
-# Copyright (C) 2020-2025 The LineageOS Project
+# Copyright (C) 2020-2026 The LineageOS Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+# http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+#
+
+DEVICE_PATH := device/samsung/a12s
 
 ## Inherit from the common tree
 include device/samsung/a12s-common/BoardConfigCommon.mk
 
-## Inherit from the proprietary configuration
-include vendor/samsung/a12s/BoardConfigVendor.mk
+## VINTF manifest (excludes TEE keymaster 4.0 HAL in favor of software KeyMint)
+DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
 
-DEVICE_PATH := device/samsung/a12s
-
-## Bring-up only (rom29): drop the TEE keymaster 4.0 HAL from the device manifest
-## and use our own manifest that omits it, while we run software KeyMint.
-DEVICE_MANIFEST_FILE := $(filter-out device/samsung/a12s-common/manifest.xml,$(DEVICE_MANIFEST_FILE)) $(DEVICE_PATH)/configs/vintf/manifest.xml
-
-## OTA TARGET
+## Assert
 TARGET_OTA_ASSERT_DEVICE := a12s
 TARGET_RELEASETOOLS_EXTENSIONS := $(DEVICE_PATH)/releasetools
 
@@ -43,12 +40,10 @@ BOARD_DTBO_CFG := $(DEVICE_PATH)/configs/kernel/a12s.cfg
 ## Properties
 TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
 
-# Device vendor sepolicy
+## Device vendor sepolicy
 BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
-## Phase 3: stock A12s runs OpenGL ES (SkiaGL), not Vulkan
+## Graphics (stock A12s uses SkiaGL and native gralloc4 handles)
 TARGET_USES_VULKAN := false
-
-## Stock A12s Android 13 Mali r38p1 uses native gralloc4 handles (not A21s gralloc3 compat)
 BOARD_GRALLOC4_LEGACY_V3_HANDLE := false
 $(call soong_config_set_bool,arm_gralloc,gralloc3_compat_handle,false)
