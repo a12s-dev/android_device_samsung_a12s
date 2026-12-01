@@ -27,23 +27,40 @@ $(call inherit-product, device/samsung/a12s/device.mk)
 TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
 
-## Project Infinity X flags
+## Project Infinity X flags (GApps always included)
 INFINITY_MAINTAINER := varifocal
+WITH_GAPPS := true
+PERF_ANIM_OVERRIDE := true
+SYSTEM_OPTIMIZE_JAVA := true
+SYSTEMUI_OPTIMIZE_JAVA := true
 TARGET_HAS_UDFPS := false
 TARGET_SUPPORTS_QUICK_TAP := false
-WITH_GAPPS ?= true
+TARGET_FACE_UNLOCK_SUPPORTED := true
 
 ## Inherit common Project Infinity X stuff
 $(call inherit-product, vendor/infinity/config/common_full_phone.mk)
 
-## Enforce 4GB RAM Dalvik heap tuning on product partition
+## AOT speed-compile core interactive apps (alongside Infinity X's SystemUI/Settings/GameSpace)
+PRODUCT_DEXPREOPT_SPEED_APPS += \
+    Aperture \
+    Contacts \
+    Dialer \
+    Launcher3QuickStep \
+    messaging
+
+## Enforce 4GB RAM Dalvik heap and 8x Cortex-A55 dex2oat tuning on product partition
 PRODUCT_PRODUCT_PROPERTIES += \
     dalvik.vm.heapstartsize=8m \
     dalvik.vm.heapgrowthlimit=192m \
     dalvik.vm.heapsize=512m \
     dalvik.vm.heaptargetutilization=0.75 \
     dalvik.vm.heapminfree=512k \
-    dalvik.vm.heapmaxfree=8m
+    dalvik.vm.heapmaxfree=8m \
+    dalvik.vm.boot-dex2oat-threads=8 \
+    dalvik.vm.dex2oat-threads=6 \
+    dalvik.vm.image-dex2oat-threads=6 \
+    dalvik.vm.background-dex2oat-threads=4 \
+    dalvik.vm.background-dex2oat-cpu-set=0,1,2,3
 
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s

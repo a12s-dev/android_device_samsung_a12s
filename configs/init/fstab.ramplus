@@ -1,0 +1,4 @@
+# Android fstab file — zRAM override for a12s (4GB RAM + Full GApps)
+# Overrides proprietary vendor/etc/fstab.ramplus (2GiB + auto_configure) with 3GiB LZ4 zRAM.
+#<src>                                             <mnt_point>         <type>    <mnt_flags and options>                               <fs_mgr_flags>
+/dev/block/zram0                                   none                swap      defaults                                              zramsize=3221225472

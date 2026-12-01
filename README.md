@@ -26,4 +26,4 @@ lunch infinity_a12s-userdebug
 m bacon
 ```
 
-Set `WITH_GAPPS=false` in the environment (or `infinity_a12s.mk`) to build a VANILLA image instead of GAPPS.
+GApps is always enabled (`WITH_GAPPS := true`) on the `infinity-17` branch, paired with EROFS LZ4HC compression across dynamic partitions, ARMv8.2-A Cortex-A55 userspace targeting, 3 GiB LZ4 zRAM, and the tuned `infinity-17` Exynos 850 kernel.

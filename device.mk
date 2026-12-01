@@ -14,10 +14,11 @@
 # limitations under the License.
 #
 
-# Device-specific init scripts and powerhint (must precede a12s-common inherit
-# so first PRODUCT_COPY_FILES entry wins for overridden destinations).
+# Device-specific init scripts, zRAM fstab, and powerhint (must precede a12s-common
+# inherit so first PRODUCT_COPY_FILES entry wins for overridden destinations).
 PRODUCT_COPY_FILES += \
     device/samsung/a12s/configs/init/cass.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/cass.rc \
+    device/samsung/a12s/configs/init/fstab.ramplus:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.ramplus \
     device/samsung/a12s/configs/init/init.a12s.keymaster.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.a12s.keymaster.rc \
     device/samsung/a12s/configs/init/teegris.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/teegris.rc \
     device/samsung/a12s/configs/init/teegris_v4.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/teegris_v4.rc \
