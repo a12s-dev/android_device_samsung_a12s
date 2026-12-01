@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-apply local LineageOS 24 patches after repo sync.
+# Re-apply local Project Infinity X 17 / Exynos 850 patches after repo sync.
 # Usage: ./apply.sh [TREE_ROOT]   (TREE_ROOT defaults to current directory)
 set -euo pipefail
 ROOT="${1:-$(pwd)}"
