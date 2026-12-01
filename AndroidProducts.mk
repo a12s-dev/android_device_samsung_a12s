@@ -15,13 +15,9 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/infinity_a12s.mk \
-    $(LOCAL_DIR)/infinity_m12s.mk
+    $(LOCAL_DIR)/infinity_a12s.mk
 
 COMMON_LUNCH_CHOICES := \
     infinity_a12s-user \
     infinity_a12s-userdebug \
-    infinity_a12s-eng \
-    infinity_m12s-user \
-    infinity_m12s-userdebug \
-    infinity_m12s-eng
+    infinity_a12s-eng

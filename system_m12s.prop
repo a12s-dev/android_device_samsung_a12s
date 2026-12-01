@@ -1,6 +1,0 @@
-# Project Infinity X About Phone hardware definitions (Galaxy M12 / M12s)
-ro.product.marketname=Samsung Galaxy M12
-ro.infinity.soc=Exynos 850
-ro.infinity.battery=5000 / 6000 mAh
-ro.infinity.display=720x1600, 90Hz
-ro.infinity.camera=48MP + 5MP + 2MP + 2MP
