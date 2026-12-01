@@ -9,9 +9,6 @@ ro.vendor.fingerprint.type=side
 ## Recovery: keep the recovery in sync with the ROM (same kernel)
 persist.vendor.recovery_update=true
 
-## Bluetooth name
-bluetooth.device.default_name=Galaxy A12
-
 ## Graphics (SkiaGL renderer and SurfaceFlinger tuning)
 ro.hwui.use_vulkan=false
 debug.hwui.renderer=skiagl
@@ -25,10 +22,9 @@ dalvik.vm.heaptargetutilization=0.75
 dalvik.vm.heapminfree=512k
 dalvik.vm.heapmaxfree=8m
 
-## Smooth UI frame pacing (stock SF VSync offsets + HWUI ADPF hints, fixed 60Hz panel)
+## Smooth UI frame pacing (stock SF VSync offsets + HWUI ADPF hints)
 ro.surface_flinger.vsync_event_phase_offset_ns=0
 ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
-ro.surface_flinger.use_content_detection_for_refresh_rate=false
 ro.surface_flinger.max_virtual_display_dimension=1920
 debug.hwui.use_hint_manager=true
 debug.hwui.skia_atrace_enabled=false
