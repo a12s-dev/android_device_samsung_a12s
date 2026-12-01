@@ -1,5 +1,5 @@
 #
-# Copyright (C) 2020-2025 The LineageOS Project
+# Copyright (C) 2020-2026 The LineageOS Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,9 +14,6 @@
 # limitations under the License.
 #
 
-## Bring-up only (rom22): insecure adb so adbd accepts without an authorised key.
-WITH_ADB_INSECURE := true
-
 ## Inherit from generic products, most specific first
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
@@ -30,11 +27,20 @@ $(call inherit-product, device/samsung/a12s/device.mk)
 TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
 
-## Unofficial build id, shows in the version and zip name
-TARGET_UNOFFICIAL_BUILD_ID := varifocal
+## A12s has no gyroscope for Quick Tap
+TARGET_SUPPORTS_QUICK_TAP := false
 
 ## Inherit common EvolutionX stuff
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+
+## Enforce 4GB RAM Dalvik heap tuning after EvolutionX defaults
+PRODUCT_SYSTEM_PROPERTIES += \
+    dalvik.vm.heapstartsize=8m \
+    dalvik.vm.heapgrowthlimit=192m \
+    dalvik.vm.heapsize=512m \
+    dalvik.vm.heaptargetutilization=0.75 \
+    dalvik.vm.heapminfree=512k \
+    dalvik.vm.heapmaxfree=8m
 
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
