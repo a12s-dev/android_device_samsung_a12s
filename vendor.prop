@@ -34,3 +34,12 @@ debug.hwui.use_hint_manager=true
 ro.vendor.vibrator_hal.click_duration=14
 ro.vendor.vibrator_hal.tick_duration=8
 ro.vendor.vibrator_hal.texture_tick_duration=6
+
+## LMKD PSI tuning (prevents kswapd UI stalls on 4GB RAM with full GMS)
+ro.lmk.use_psi=true
+ro.lmk.psi_partial_stall_ms=70
+ro.lmk.psi_complete_stall_ms=700
+ro.lmk.thrashing_limit=100
+ro.lmk.thrashing_limit_decay=25
+ro.lmk.swap_free_low_percentage=20
+ro.lmk.swap_util_max=90
