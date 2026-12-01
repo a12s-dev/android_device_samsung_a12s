@@ -22,7 +22,7 @@ repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune --force-sync 
 ./device/samsung/a12s/patches/apply.sh
 
 source build/envsetup.sh
-lunch infinity_a12s-userdebug
+lunch infinity_a12s-userdebug   # or: lunch infinity_m12s-userdebug (optional Galaxy M12/M12s target)
 m bacon
 ```
 
