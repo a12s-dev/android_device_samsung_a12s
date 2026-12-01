@@ -38,6 +38,7 @@ BOARD_BOOTIMAGE_PARTITION_SIZE := 46137344
 BOARD_DTBO_CFG := $(DEVICE_PATH)/configs/kernel/a12s.cfg
 
 ## Properties
+TARGET_SYSTEM_PROP += $(DEVICE_PATH)/system.prop
 TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
 
 ## Device vendor sepolicy

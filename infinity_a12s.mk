@@ -1,5 +1,5 @@
 #
-# Copyright (C) 2020-2025 The LineageOS Project
+# Copyright (C) 2020-2026 The LineageOS Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,16 +23,31 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/non_ab_device.mk)
 ## Inherit from a12s device
 $(call inherit-product, device/samsung/a12s/device.mk)
 
-## Boot Animation
+## Screen dimensions
 TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
 
-## Inherit some common Lineage stuff
-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+## Project Infinity X flags
+INFINITY_MAINTAINER := varifocal
+TARGET_HAS_UDFPS := false
+TARGET_SUPPORTS_QUICK_TAP := false
+WITH_GAPPS ?= true
+
+## Inherit common Project Infinity X stuff
+$(call inherit-product, vendor/infinity/config/common_full_phone.mk)
+
+## Enforce 4GB RAM Dalvik heap tuning on product partition
+PRODUCT_PRODUCT_PROPERTIES += \
+    dalvik.vm.heapstartsize=8m \
+    dalvik.vm.heapgrowthlimit=192m \
+    dalvik.vm.heapsize=512m \
+    dalvik.vm.heaptargetutilization=0.75 \
+    dalvik.vm.heapminfree=512k \
+    dalvik.vm.heapmaxfree=8m
 
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
-PRODUCT_NAME := lineage_a12s
+PRODUCT_NAME := infinity_a12s
 PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-A127F
 PRODUCT_MANUFACTURER := samsung

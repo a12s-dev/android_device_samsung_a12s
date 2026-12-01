@@ -1,0 +1,6 @@
+# Project Infinity X About Phone hardware definitions
+ro.product.marketname=Samsung Galaxy A12
+ro.infinity.soc=Exynos 850
+ro.infinity.battery=5000 mAh
+ro.infinity.display=720x1600, 60Hz
+ro.infinity.camera=48MP + 5MP + 2MP + 2MP
