@@ -15,9 +15,9 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/lineage_a12s.mk
+    $(LOCAL_DIR)/aospa_a12s.mk
 
 COMMON_LUNCH_CHOICES := \
-    lineage_a12s-cp2a-user \
-    lineage_a12s-cp2a-userdebug \
-    lineage_a12s-cp2a-eng
+    aospa_a12s-user \
+    aospa_a12s-userdebug \
+    aospa_a12s-eng
