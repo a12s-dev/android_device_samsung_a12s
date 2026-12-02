@@ -1,6 +1,12 @@
 [
-    {
-        "repository": "android_device_samsung_a12s-common",
-        "target_path": "device/samsung/a12s-common"
-    }
+  {
+    "repository": "android_device_samsung_a12s-common",
+    "target_path": "device/samsung/a12s-common",
+    "branch": "crdroid-17.0"
+  },
+  {
+    "repository": "android_kernel_samsung_exynos850",
+    "target_path": "kernel/samsung/exynos850",
+    "branch": "crdroid-17.0"
+  }
 ]

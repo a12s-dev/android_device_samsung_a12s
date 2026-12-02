@@ -1,11 +1,11 @@
 #
-# Copyright (C) 2020-2025 The LineageOS Project
+# Copyright (C) 2020-2026 The LineageOS Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+# http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -15,9 +15,9 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/infinity_a12s.mk
+    $(LOCAL_DIR)/lineage_a12s.mk
 
 COMMON_LUNCH_CHOICES := \
-    infinity_a12s-user \
-    infinity_a12s-userdebug \
-    infinity_a12s-eng
+    lineage_a12s-cp2a-user \
+    lineage_a12s-cp2a-userdebug \
+    lineage_a12s-cp2a-eng
