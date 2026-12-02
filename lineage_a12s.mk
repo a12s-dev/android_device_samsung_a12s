@@ -26,21 +26,18 @@ $(call inherit-product, device/samsung/a12s/device.mk)
 ## Screen dimensions
 TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
+TARGET_BOOT_ANIMATION_RES := 720
 
-## Project Infinity X flags (GApps always included)
-INFINITY_MAINTAINER := varifocal
-WITH_GAPPS := true
-PERF_ANIM_OVERRIDE := true
+## crDroid 13.1 (Android 17.0) flags
 SYSTEM_OPTIMIZE_JAVA := true
 SYSTEMUI_OPTIMIZE_JAVA := true
-TARGET_HAS_UDFPS := false
 TARGET_SUPPORTS_QUICK_TAP := false
 TARGET_FACE_UNLOCK_SUPPORTED := true
 
-## Inherit common Project Infinity X stuff
-$(call inherit-product, vendor/infinity/config/common_full_phone.mk)
+## Inherit common crDroid / Lineage stuff
+$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
-## AOT speed-compile core interactive apps (alongside Infinity X's SystemUI/Settings/GameSpace)
+## AOT speed-compile core interactive apps
 PRODUCT_DEXPREOPT_SPEED_APPS += \
     Aperture \
     Contacts \
@@ -64,7 +61,7 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
-PRODUCT_NAME := infinity_a12s
+PRODUCT_NAME := lineage_a12s
 PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-A127F
 PRODUCT_MANUFACTURER := samsung
