@@ -14,9 +14,11 @@
 # limitations under the License.
 #
 
+ifeq (aospa_a12s,$(TARGET_PRODUCT))
+
 ## Inherit from generic products, most specific first
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
-$(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base_telephony.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/languages_full.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/non_ab_device.mk)
 
@@ -28,20 +30,16 @@ TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
 TARGET_BOOT_ANIMATION_RES := 720
 
-## crDroid 13.1 (Android 17.0) flags
-SYSTEM_OPTIMIZE_JAVA := true
-SYSTEMUI_OPTIMIZE_JAVA := true
+## Project-PenguinOS (Android 17.0) flags
 TARGET_SUPPORTS_QUICK_TAP := false
 TARGET_FACE_UNLOCK_SUPPORTED := true
 
-## Inherit common crDroid / Lineage stuff
-$(call inherit-product, vendor/lineage/config/common_full_phone.mk)
-$(call inherit-product-if-exists, vendor/gapps/arm64/arm64-vendor.mk)
+## Inherit AOSPA / Project-PenguinOS target product (bundles vendor/gms unless TARGET_DISABLES_GMS=true)
+$(call inherit-product, vendor/aospa/target/product/aospa-target.mk)
 
 ## AOT speed-compile core interactive apps
 PRODUCT_DEXPREOPT_SPEED_APPS += \
     Aperture \
-    Contacts \
     Dialer \
     Launcher3QuickStep \
     messaging
@@ -62,10 +60,12 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
-PRODUCT_NAME := lineage_a12s
+PRODUCT_NAME := aospa_a12s
 PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-A127F
 PRODUCT_MANUFACTURER := samsung
 PRODUCT_SHIPPING_API_LEVEL := 30
 
 PRODUCT_GMS_CLIENTID_BASE := android-samsung
+
+endif
