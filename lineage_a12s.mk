@@ -36,6 +36,7 @@ TARGET_FACE_UNLOCK_SUPPORTED := true
 
 ## Inherit common crDroid / Lineage stuff
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
+$(call inherit-product-if-exists, vendor/gapps/arm64/arm64-vendor.mk)
 
 ## AOT speed-compile core interactive apps
 PRODUCT_DEXPREOPT_SPEED_APPS += \
