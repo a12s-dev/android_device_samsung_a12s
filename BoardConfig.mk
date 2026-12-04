@@ -46,5 +46,4 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 
 ## Graphics (stock A12s uses SkiaGL and native gralloc4 handles)
 TARGET_USES_VULKAN := false
-BOARD_GRALLOC4_LEGACY_V3_HANDLE := false
-$(call soong_config_set_bool,arm_gralloc,gralloc3_compat_handle,false)
+BOARD_GRALLOC4_LEGACY_V3_HANDLE := true
