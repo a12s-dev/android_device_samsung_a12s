@@ -13,7 +13,6 @@ persist.vendor.recovery_update=true
 ro.hwui.use_vulkan=false
 debug.hwui.renderer=skiagl
 debug.renderengine.backend=skiaglthreaded
-debug.sf.disable_backpressure=1
 debug.sf.high_fps_late_app_phase_offset_ns=0
 debug.sf.high_fps_late_sf_phase_offset_ns=0
 
