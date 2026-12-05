@@ -22,7 +22,6 @@ PRODUCT_COPY_FILES += \
     device/samsung/a12s/configs/init/teegris.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/teegris.rc \
     device/samsung/a12s/configs/init/teegris_v4.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/teegris_v4.rc \
     device/samsung/a12s/configs/init/vaultkeeper_common.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vaultkeeper_common.rc \
-    device/samsung/a12s/configs/power/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json
 
 # KeyMint software service (hardware TEE keymaster 4.0 is disabled on a12s)
 PRODUCT_PACKAGES += android.hardware.security.keymint-service
@@ -39,3 +38,10 @@ PRODUCT_COPY_FILES += \
 
 # Device overlays
 DEVICE_PACKAGE_OVERLAYS += device/samsung/a12s/overlay
+
+# Consistent release signing keys (stored under vendor/lineage-priv/keys)
+PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
+PRODUCT_EXTRA_RECOVERY_KEYS := vendor/lineage-priv/keys/releasekey
+PRODUCT_MAINLINE_SEPOLICY_DEV_CERTIFICATES := vendor/lineage-priv/keys
+PRODUCT_MAINLINE_BLUETOOTH_SEPOLICY_DEV_CERTIFICATES := vendor/lineage-priv/keys
+PRODUCT_OTACERT := vendor/lineage-priv/keys/releasekey.x509.pem
