@@ -87,3 +87,9 @@ PRODUCT_COPY_FILES += device/samsung/a12s/configs/init/init.a12s.rc:$(TARGET_COP
 ## Device overlays (win over a12s-common for user-visible values)
 DEVICE_PACKAGE_OVERLAYS += device/samsung/a12s/overlay
 
+# Consistent release signing keys (stored under vendor/lineage-priv/keys)
+PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
+PRODUCT_EXTRA_RECOVERY_KEYS := vendor/lineage-priv/keys/releasekey
+PRODUCT_MAINLINE_SEPOLICY_DEV_CERTIFICATES := vendor/lineage-priv/keys
+PRODUCT_MAINLINE_BLUETOOTH_SEPOLICY_DEV_CERTIFICATES := vendor/lineage-priv/keys
+PRODUCT_OTACERT := vendor/lineage-priv/keys/releasekey.x509.pem
