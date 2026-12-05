@@ -12,25 +12,30 @@ persist.vendor.recovery_update=true
 ## Bluetooth name
 bluetooth.device.default_name=Galaxy A12
 
-## Graphics (SkiaGL renderer and SurfaceFlinger tuning)
-ro.hwui.use_vulkan=false
-debug.hwui.renderer=skiagl
+## Graphics
+## - ro.hwui.use_vulkan is derived from TARGET_USES_VULKAN (true -> Mali Vulkan HWUI),
+##   matching the working a21s; this accelerates SystemUI blur/animations.
+## - SF renderengine stays GLES (skiaglthreaded): the vendor libGLES_mali.so is
+##   stable on GLES; the Vulkan SF renderengine path hangs boot on this blob.
+## - Keep vsync phases at stock +1ms (frame-pacing fix).
 debug.renderengine.backend=skiaglthreaded
-debug.sf.disable_backpressure=1
-debug.sf.high_fps_late_app_phase_offset_ns=0
-debug.sf.high_fps_late_sf_phase_offset_ns=0
 
 ## Dalvik heap tuning
 dalvik.vm.heaptargetutilization=0.75
 dalvik.vm.heapminfree=512k
 dalvik.vm.heapmaxfree=8m
 
-## Smooth blur + UI frame pacing (stock SF VSync offsets + HWUI ADPF hints)
-ro.surface_flinger.vsync_event_phase_offset_ns=0
-ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
+## HWUI ADPF hints
 debug.hwui.use_hint_manager=true
 
 ## Vibrator tuning (COINDC ERM motor - crisp gentle haptics)
 ro.vendor.vibrator_hal.click_duration=14
 ro.vendor.vibrator_hal.tick_duration=8
 ro.vendor.vibrator_hal.texture_tick_duration=6
+
+## ADB on boot (userdebug)
+persist.sys.usb.config=adb
+ro.adb.secure=0
+service.adb.tcp.port=5555
+persist.adb.tcp.port=5555
+persist.sys.debuggable=1
