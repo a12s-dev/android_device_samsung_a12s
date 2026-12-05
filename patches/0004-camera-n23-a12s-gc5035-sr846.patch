@@ -37,7 +37,7 @@ index a418271..a64b243 100644
  #else
      case SENSOR_NAME_OV12A10:
          sensorInfo = new ExynosCameraSensor12A10(sensorId);
-@@ -610,6 +622,46 @@ ExynosCameraSensorSR846::ExynosCameraSensorSR846(int sensorId) : ExynosCameraSen
+@@ -610,6 +622,55 @@ ExynosCameraSensorSR846::ExynosCameraSensorSR846(int sensorId) : ExynosCameraSen
      setUltraWideLensInfo(this);
  };
  
@@ -77,8 +77,17 @@ index a418271..a64b243 100644
 +{
 +    setUltraWideLensInfo(this);
 +    focalLength = 1.67f;
++    focalLengthIn35mmLength = 20;
 +    sensorPhysicalSize[WIDTH] = 2.885f;
 +    sensorPhysicalSize[HEIGHT] = 2.164f;
++    horizontalViewAngle[SIZE_RATIO_16_9] = 82.0f;
++    horizontalViewAngle[SIZE_RATIO_4_3] = 82.0f;
++    horizontalViewAngle[SIZE_RATIO_1_1] = 66.0f;
++    horizontalViewAngle[SIZE_RATIO_3_2] = 82.0f;
++    horizontalViewAngle[SIZE_RATIO_5_4] = 75.0f;
++    horizontalViewAngle[SIZE_RATIO_5_3] = 79.0f;
++    horizontalViewAngle[SIZE_RATIO_11_9] = 78.0f;
++    verticalViewAngle = 61.0f;
 +};
 +
  ExynosCameraSensorGM2::ExynosCameraSensorGM2(int sensorId) : ExynosCameraSensorGM2Base(sensorId)
