@@ -1,0 +1,1160 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index b24f014..cc67534 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -21,6 +21,10 @@ android_app {
+ 
+     use_embedded_native_libs: true,
+ 
++    jni_libs: [
++        "libaperturecamera",
++    ],
++
+     required: [
+         "ApertureFrameworksBaseOverlay",
+         "ApertureLensLauncher",
+diff --git a/app/native/Android.bp b/app/native/Android.bp
+new file mode 100644
+index 0000000..8accba8
+--- /dev/null
++++ b/app/native/Android.bp
+@@ -0,0 +1,28 @@
++//
++// SPDX-FileCopyrightText: The LineageOS Project
++// SPDX-License-Identifier: Apache-2.0
++//
++
++cc_library_shared {
++    name: "libaperturecamera",
++    sdk_version: "current",
++    product_specific: true,
++
++    srcs: ["src/aperture_camera_engine.cpp"],
++
++    cflags: [
++        "-std=c++17",
++        "-O3",
++        "-fvisibility=hidden",
++        "-Wall",
++        "-Wextra",
++        "-Werror",
++    ],
++
++    header_libs: ["jni_headers"],
++    shared_libs: [
++        "liblog",
++        "libjnigraphics",
++    ],
++    stl: "c++_static",
++}
+diff --git a/app/native/src/aperture_camera_engine.cpp b/app/native/src/aperture_camera_engine.cpp
+new file mode 100644
+index 0000000..5d45d2c
+--- /dev/null
++++ b/app/native/src/aperture_camera_engine.cpp
+@@ -0,0 +1,513 @@
++//
++// SPDX-FileCopyrightText: The LineageOS Project
++// SPDX-License-Identifier: Apache-2.0
++//
++
++// Native computational photography engine for Aperture (Galaxy A12s / Exynos850).
++// Provides:
++//  - Global coarse-to-fine translation alignment + per-pixel motion-gated
++//    Multi-Frame Noise Reduction (MFNR) on ARGB_8888 / RGBA_8888 Bitmaps.
++//  - Adaptive Local Tone Mapping (histogram-driven shadow lift + highlight
++//    shoulder protection + multi-scale local contrast), independent Cb/Cr
++//    chroma denoising, and cored edge-aware unsharp sharpening.
++
++#define LOG_TAG "ApertureCameraEngine"
++#include <android/bitmap.h>
++#include <android/log.h>
++#include <jni.h>
++#include <math.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++
++#include <algorithm>
++#include <vector>
++
++#define ALOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
++#define ALOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
++
++namespace {
++
++inline int clamp255(int v) {
++    return v < 0 ? 0 : (v > 255 ? 255 : v);
++}
++
++inline uint8_t rgbToLuma(uint8_t r, uint8_t g, uint8_t b) {
++    return static_cast<uint8_t>((77 * r + 150 * g + 29 * b + 128) >> 8);
++}
++
++inline int64_t nowMs() {
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return static_cast<int64_t>(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
++}
++
++// Fast 4x box-downsampled luma buffer for alignment and local tone mapping.
++void downsampleLuma4x(const uint8_t* rgba, int w, int h, int stride,
++                      std::vector<uint8_t>& out, int& dw, int& dh) {
++    dw = std::max(1, w / 4);
++    dh = std::max(1, h / 4);
++    out.resize(static_cast<size_t>(dw) * dh);
++    for (int y = 0; y < dh; ++y) {
++        const uint8_t* r0 = rgba + (y * 4) * stride;
++        const uint8_t* r2 = rgba + std::min(h - 1, y * 4 + 2) * stride;
++        uint8_t* dst = out.data() + static_cast<size_t>(y) * dw;
++        for (int x = 0; x < dw; ++x) {
++            int px0 = x * 4 * 4;
++            int px2 = std::min(w - 1, x * 4 + 2) * 4;
++            int y00 = rgbToLuma(r0[px0], r0[px0 + 1], r0[px0 + 2]);
++            int y02 = rgbToLuma(r0[px2], r0[px2 + 1], r0[px2 + 2]);
++            int y20 = rgbToLuma(r2[px0], r2[px0 + 1], r2[px0 + 2]);
++            int y22 = rgbToLuma(r2[px2], r2[px2 + 1], r2[px2 + 2]);
++            dst[x] = static_cast<uint8_t>((y00 + y02 + y20 + y22 + 2) >> 2);
++        }
++    }
++}
++
++// Separable box blur on a 2D uint8_t plane.
++void separableBoxBlur(const std::vector<uint8_t>& src, std::vector<uint8_t>& dst,
++                      int w, int h, int radius) {
++    std::vector<uint8_t> tmp(static_cast<size_t>(w) * h);
++    const int diam = radius * 2 + 1;
++
++    // Horizontal pass
++    for (int y = 0; y < h; ++y) {
++        const uint8_t* srow = src.data() + static_cast<size_t>(y) * w;
++        uint8_t* trow = tmp.data() + static_cast<size_t>(y) * w;
++        int sum = 0;
++        for (int dx = -radius; dx <= radius; ++dx) {
++            int x = std::clamp(dx, 0, w - 1);
++            sum += srow[x];
++        }
++        trow[0] = static_cast<uint8_t>((sum + diam / 2) / diam);
++        for (int x = 1; x < w; ++x) {
++            int rem = std::clamp(x - radius - 1, 0, w - 1);
++            int add = std::clamp(x + radius, 0, w - 1);
++            sum += srow[add] - srow[rem];
++            trow[x] = static_cast<uint8_t>((sum + diam / 2) / diam);
++        }
++    }
++
++    // Vertical pass
++    dst.resize(static_cast<size_t>(w) * h);
++    for (int x = 0; x < w; ++x) {
++        int sum = 0;
++        for (int dy = -radius; dy <= radius; ++dy) {
++            int y = std::clamp(dy, 0, h - 1);
++            sum += tmp[static_cast<size_t>(y) * w + x];
++        }
++        dst[x] = static_cast<uint8_t>((sum + diam / 2) / diam);
++        for (int y = 1; y < h; ++y) {
++            int rem = std::clamp(y - radius - 1, 0, h - 1);
++            int add = std::clamp(y + radius, 0, h - 1);
++            sum += tmp[static_cast<size_t>(add) * w + x] -
++                   tmp[static_cast<size_t>(rem) * w + x];
++            dst[static_cast<size_t>(y) * w + x] =
++                static_cast<uint8_t>((sum + diam / 2) / diam);
++        }
++    }
++}
++
++// Estimate global 2D translation (dx, dy) in full-res pixels to align `cur` onto `ref`.
++void estimateGlobalShift(const std::vector<uint8_t>& ref4x,
++                         const std::vector<uint8_t>& cur4x,
++                         int dw, int dh,
++                         const uint8_t* refFull, const uint8_t* curFull,
++                         int w, int h, int stride,
++                         int& outDx, int& outDy) {
++    // 1) Coarse search on 4x downsampled center 50% ROI: [-6, +6] -> [-24, +24] px
++    const int x0 = dw / 4;
++    const int x1 = (dw * 3) / 4;
++    const int y0 = dh / 4;
++    const int y1 = (dh * 3) / 4;
++    const int range4 = 6;
++
++    int bestDx4 = 0, bestDy4 = 0;
++    uint64_t bestSad = UINT64_MAX;
++    if (x1 - x0 > 16 && y1 - y0 > 16) {
++        for (int dy = -range4; dy <= range4; ++dy) {
++            for (int dx = -range4; dx <= range4; ++dx) {
++                uint64_t sad = 0;
++                for (int y = y0; y < y1; y += 2) {
++                    int cy = y + dy;
++                    if (cy < 0 || cy >= dh) continue;
++                    const uint8_t* rp = ref4x.data() + static_cast<size_t>(y) * dw;
++                    const uint8_t* cp = cur4x.data() + static_cast<size_t>(cy) * dw;
++                    for (int x = x0; x < x1; x += 2) {
++                        int cx = x + dx;
++                        if (cx < 0 || cx >= dw) continue;
++                        sad += static_cast<uint64_t>(abs(static_cast<int>(rp[x]) -
++                                                         static_cast<int>(cp[cx])));
++                    }
++                }
++                if (sad < bestSad) {
++                    bestSad = sad;
++                    bestDx4 = dx;
++                    bestDy4 = dy;
++                }
++            }
++        }
++    }
++
++    // 2) Fine refinement on full-res center crop (sampled stride 8): +/- 2 px
++    int baseDx = bestDx4 * 4;
++    int baseDy = bestDy4 * 4;
++    int bestDx = baseDx;
++    int bestDy = baseDy;
++    bestSad = UINT64_MAX;
++    const int fx0 = w / 4;
++    const int fx1 = (w * 3) / 4;
++    const int fy0 = h / 4;
++    const int fy1 = (h * 3) / 4;
++
++    for (int dy = baseDy - 2; dy <= baseDy + 2; ++dy) {
++        for (int dx = baseDx - 2; dx <= baseDx + 2; ++dx) {
++            uint64_t sad = 0;
++            for (int y = fy0; y < fy1; y += 8) {
++                int cy = y + dy;
++                if (cy < 0 || cy >= h) continue;
++                const uint8_t* rrow = refFull + static_cast<size_t>(y) * stride;
++                const uint8_t* crow = curFull + static_cast<size_t>(cy) * stride;
++                for (int x = fx0; x < fx1; x += 8) {
++                    int cx = x + dx;
++                    if (cx < 0 || cx >= w) continue;
++                    int rL = rgbToLuma(rrow[x * 4], rrow[x * 4 + 1], rrow[x * 4 + 2]);
++                    int cL = rgbToLuma(crow[cx * 4], crow[cx * 4 + 1], crow[cx * 4 + 2]);
++                    sad += static_cast<uint64_t>(abs(rL - cL));
++                }
++            }
++            if (sad < bestSad) {
++                bestSad = sad;
++                bestDx = dx;
++                bestDy = dy;
++            }
++        }
++    }
++    outDx = bestDx;
++    outDy = bestDy;
++}
++
++// Per-pixel motion-gated MFNR into frames[0] (in-place).
++void runMFNR(const std::vector<uint8_t*>& frames, int w, int h, int stride) {
++    const int n = static_cast<int>(frames.size());
++    if (n < 2) return;
++
++    int dw = 0, dh = 0;
++    std::vector<uint8_t> ref4x;
++    downsampleLuma4x(frames[0], w, h, stride, ref4x, dw, dh);
++
++    std::vector<int> shiftX(n, 0);
++    std::vector<int> shiftY(n, 0);
++    for (int i = 1; i < n; ++i) {
++        std::vector<uint8_t> cur4x;
++        int cdw = 0, cdh = 0;
++        downsampleLuma4x(frames[i], w, h, stride, cur4x, cdw, cdh);
++        estimateGlobalShift(ref4x, cur4x, dw, dh,
++                            frames[0], frames[i], w, h, stride,
++                            shiftX[i], shiftY[i]);
++        ALOGI("MFNR align frame %d -> dx=%d dy=%d", i, shiftX[i], shiftY[i]);
++    }
++
++    // 256-entry bilateral weight LUT (sigma=26 -> smooth ghost rejection).
++    uint16_t weightLut[256];
++    const float invTwoSigma2 = 1.0f / (2.0f * 26.0f * 26.0f);
++    for (int d = 0; d < 256; ++d) {
++        float wgt = expf(-static_cast<float>(d * d) * invTwoSigma2);
++        int iw = static_cast<int>(wgt * 256.0f + 0.5f);
++        weightLut[d] = static_cast<uint16_t>(iw < 8 ? 0 : iw);
++    }
++
++    // Merge into frames[0] row by row.
++    for (int y = 0; y < h; ++y) {
++        uint8_t* refRow = frames[0] + static_cast<size_t>(y) * stride;
++        for (int x = 0; x < w; ++x) {
++            const int px = x * 4;
++            const int r0 = refRow[px];
++            const int g0 = refRow[px + 1];
++            const int b0 = refRow[px + 2];
++            const int l0 = rgbToLuma(r0, g0, b0);
++
++            uint32_t accR = static_cast<uint32_t>(r0) * 256u;
++            uint32_t accG = static_cast<uint32_t>(g0) * 256u;
++            uint32_t accB = static_cast<uint32_t>(b0) * 256u;
++            uint32_t wSum = 256u;
++
++            for (int i = 1; i < n; ++i) {
++                const int cy = y + shiftY[i];
++                const int cx = x + shiftX[i];
++                if (cy < 0 || cy >= h || cx < 0 || cx >= w) continue;
++                const uint8_t* cp = frames[i] + static_cast<size_t>(cy) * stride + cx * 4;
++                const int ri = cp[0];
++                const int gi = cp[1];
++                const int bi = cp[2];
++                const int li = rgbToLuma(ri, gi, bi);
++                const int diff = abs(li - l0);
++                const uint32_t wt = weightLut[diff];
++                if (wt > 0) {
++                    accR += static_cast<uint32_t>(ri) * wt;
++                    accG += static_cast<uint32_t>(gi) * wt;
++                    accB += static_cast<uint32_t>(bi) * wt;
++                    wSum += wt;
++                }
++            }
++
++            const uint32_t half = wSum >> 1;
++            refRow[px] = static_cast<uint8_t>((accR + half) / wSum);
++            refRow[px + 1] = static_cast<uint8_t>((accG + half) / wSum);
++            refRow[px + 2] = static_cast<uint8_t>((accB + half) / wSum);
++        }
++    }
++}
++
++// Adaptive Local Tone Mapping + independent Cb/Cr chroma denoise + cored unsharp mask.
++void runLTM(uint8_t* rgba, int w, int h, int stride,
++            float shadowStrength, float highlightStrength, float sharpenAmount) {
++    // 1) Histogram on sampled pixels (fast).
++    uint32_t hist[256] = {0};
++    uint64_t lumaSum = 0;
++    uint64_t sampleCount = 0;
++    for (int y = 0; y < h; y += 2) {
++        const uint8_t* row = rgba + static_cast<size_t>(y) * stride;
++        for (int x = 0; x < w; x += 2) {
++            uint8_t l = rgbToLuma(row[x * 4], row[x * 4 + 1], row[x * 4 + 2]);
++            hist[l]++;
++            lumaSum += l;
++            sampleCount++;
++        }
++    }
++    if (sampleCount == 0) return;
++
++    const float mean = static_cast<float>(lumaSum) / static_cast<float>(sampleCount);
++    uint64_t cum = 0;
++    int p10 = 0, p90 = 255;
++    bool got10 = false;
++    const uint64_t t10 = sampleCount / 10;
++    const uint64_t t90 = (sampleCount * 9) / 10;
++    for (int i = 0; i < 256; ++i) {
++        cum += hist[i];
++        if (!got10 && cum >= t10) { p10 = i; got10 = true; }
++        if (cum >= t90) { p90 = i; break; }
++    }
++
++    // 2) Build 256-entry adaptive tone curve LUT (zero powf in pixel loop!).
++    float gamma = 1.0f;
++    if (mean < 118.0f && shadowStrength > 0.0f) {
++        float darkness = std::clamp((118.0f - mean) / 88.0f, 0.0f, 1.0f);
++        gamma -= 0.34f * shadowStrength * darkness;
++    }
++    float hiRoll = 0.0f;
++    if (p90 > 210 && highlightStrength > 0.0f) {
++        hiRoll = 0.22f * highlightStrength *
++                 std::clamp(static_cast<float>(p90 - 210) / 45.0f, 0.0f, 1.0f);
++    }
++
++    uint8_t toneLut[256];
++    for (int i = 0; i < 256; ++i) {
++        float x = static_cast<float>(i) / 255.0f;
++        float y = powf(x, gamma);
++        // Smooth highlight shoulder roll-off above 0.72 so highlights never clip.
++        if (hiRoll > 0.0f && y > 0.72f) {
++            float excess = (y - 0.72f) / 0.28f;
++            y = 0.72f + 0.28f * (excess / (1.0f + hiRoll * excess));
++        }
++        // Keep true blacks anchored so shadows don't look milky/grey.
++        if (i < 16) {
++            float t = static_cast<float>(i) / 16.0f;
++            y = x * (1.0f - t) + y * t;
++        }
++        toneLut[i] = static_cast<uint8_t>(clamp255(static_cast<int>(y * 255.0f + 0.5f)));
++    }
++
++    // 3) 4x downsampled luma + blurred luma (for local contrast) + 4x smooth Cb/Cr
++    //    (for independent chroma denoise in shadows — never mixing Cb and Cr!).
++    int dw = std::max(1, w / 4);
++    int dh = std::max(1, h / 4);
++    std::vector<uint8_t> luma4x(static_cast<size_t>(dw) * dh);
++    std::vector<uint8_t> cb4x(static_cast<size_t>(dw) * dh);
++    std::vector<uint8_t> cr4x(static_cast<size_t>(dw) * dh);
++
++    for (int y = 0; y < dh; ++y) {
++        const uint8_t* row = rgba + static_cast<size_t>(y * 4) * stride;
++        size_t off = static_cast<size_t>(y) * dw;
++        for (int x = 0; x < dw; ++x) {
++            const int px = x * 4 * 4;
++            const int r = row[px];
++            const int g = row[px + 1];
++            const int b = row[px + 2];
++            luma4x[off + x] = rgbToLuma(r, g, b);
++            int cb = ((-43 * r - 85 * g + 128 * b + 128) >> 8) + 128;
++            int cr = ((128 * r - 107 * g - 21 * b + 128) >> 8) + 128;
++            cb4x[off + x] = static_cast<uint8_t>(clamp255(cb));
++            cr4x[off + x] = static_cast<uint8_t>(clamp255(cr));
++        }
++    }
++
++    std::vector<uint8_t> blurLuma4x;
++    std::vector<uint8_t> blurCb4x;
++    std::vector<uint8_t> blurCr4x;
++    separableBoxBlur(luma4x, blurLuma4x, dw, dh, 5);
++    separableBoxBlur(cb4x, blurCb4x, dw, dh, 2);
++    separableBoxBlur(cr4x, blurCr4x, dw, dh, 2);
++
++    // 4) Apply tone curve + local contrast + independent chroma denoise per pixel.
++    const float localContrastAmt = 0.22f * shadowStrength;
++    const float sharpenScale = std::clamp(sharpenAmount, 0.0f, 1.0f) * 0.45f;
++
++    // Keep previous row's original luma for fast cored 3x3 sharpening without a full-frame copy.
++    std::vector<uint8_t> mappedY(static_cast<size_t>(w) * h);
++    for (int y = 0; y < h; ++y) {
++        uint8_t* row = rgba + static_cast<size_t>(y) * stride;
++        const int by = std::min(dh - 1, y >> 2);
++        const size_t boff = static_cast<size_t>(by) * dw;
++        uint8_t* yDst = mappedY.data() + static_cast<size_t>(y) * w;
++
++        for (int x = 0; x < w; ++x) {
++            const int px = x * 4;
++            const int r = row[px];
++            const int g = row[px + 1];
++            const int b = row[px + 2];
++
++            const int origY = rgbToLuma(r, g, b);
++            const int bx = std::min(dw - 1, x >> 2);
++            const int localMean = blurLuma4x[boff + bx];
++
++            // Global LUT + local contrast boost
++            int targetY = toneLut[origY];
++            int detail = origY - localMean;
++            targetY = clamp255(targetY + static_cast<int>(detail * localContrastAmt));
++            yDst[x] = static_cast<uint8_t>(targetY);
++
++            // Convert RGB -> Cb/Cr, apply independent gentle chroma denoise
++            // (stronger in noisy shadows, weaker in well-lit saturated areas).
++            int cb = ((-43 * r - 85 * g + 128 * b + 128) >> 8) + 128;
++            int cr = ((128 * r - 107 * g - 21 * b + 128) >> 8) + 128;
++            const int sCb = blurCb4x[boff + bx];
++            const int sCr = blurCr4x[boff + bx];
++            const int chromaBlend = (origY < 75) ? 96 : 48;  // out of 256
++            if (abs(cb - sCb) < 28) {
++                cb = (cb * (256 - chromaBlend) + sCb * chromaBlend + 128) >> 8;
++            }
++            if (abs(cr - sCr) < 28) {
++                cr = (cr * (256 - chromaBlend) + sCr * chromaBlend + 128) >> 8;
++            }
++
++            // Reconstruct RGB from (targetY, cb, cr)
++            const int c = targetY;
++            const int d = cb - 128;
++            const int e = cr - 128;
++            const int nr = c + ((359 * e + 128) >> 8);
++            const int ng = c - ((88 * d + 183 * e + 128) >> 8);
++            const int nb = c + ((454 * d + 128) >> 8);
++            row[px] = static_cast<uint8_t>(clamp255(nr));
++            row[px + 1] = static_cast<uint8_t>(clamp255(ng));
++            row[px + 2] = static_cast<uint8_t>(clamp255(nb));
++        }
++    }
++
++    // 5) Cored edge-aware unsharp mask on luminance (avoids sharpening flat noise).
++    if (sharpenScale > 0.01f) {
++        const int scaleQ8 = static_cast<int>(sharpenScale * 256.0f);
++        for (int y = 1; y < h - 1; ++y) {
++            uint8_t* row = rgba + static_cast<size_t>(y) * stride;
++            const uint8_t* yPrev = mappedY.data() + static_cast<size_t>(y - 1) * w;
++            const uint8_t* yCurr = mappedY.data() + static_cast<size_t>(y) * w;
++            const uint8_t* yNext = mappedY.data() + static_cast<size_t>(y + 1) * w;
++
++            for (int x = 1; x < w - 1; ++x) {
++                const int center = yCurr[x];
++                const int avg4 = (yPrev[x] + yNext[x] + yCurr[x - 1] + yCurr[x + 1] + 2) >> 2;
++                const int hp = center - avg4;
++                // Coring threshold: ignore tiny noise ripples (|hp| <= 5).
++                if (hp > 5 || hp < -5) {
++                    const int delta = (hp * scaleQ8) >> 8;
++                    const int px = x * 4;
++                    row[px] = static_cast<uint8_t>(clamp255(row[px] + delta));
++                    row[px + 1] = static_cast<uint8_t>(clamp255(row[px + 1] + delta));
++                    row[px + 2] = static_cast<uint8_t>(clamp255(row[px + 2] + delta));
++                }
++            }
++        }
++    }
++
++    ALOGI("LTM: %dx%d mean=%.1f p10=%d p90=%d gamma=%.3f hiRoll=%.3f",
++          w, h, mean, p10, p90, gamma, hiRoll);
++}
++
++}  // namespace
++
++extern "C" JNIEXPORT jint JNICALL
++Java_org_lineageos_aperture_camera_ApertureCameraEngine_nativeProcessBurst(
++        JNIEnv* env, jobject /*thiz*/,
++        jobjectArray bitmapArray,
++        jfloat shadowStrength,
++        jfloat highlightStrength,
++        jfloat sharpenAmount) {
++    if (!bitmapArray) return -1;
++    const jsize count = env->GetArrayLength(bitmapArray);
++    if (count < 1) return -1;
++
++    const int64_t t0 = nowMs();
++
++    std::vector<jobject> bmps;
++    std::vector<uint8_t*> ptrs;
++    bmps.reserve(count);
++    ptrs.reserve(count);
++
++    int width = 0, height = 0, stride = 0;
++
++    for (jsize i = 0; i < count; ++i) {
++        jobject bmp = env->GetObjectArrayElement(bitmapArray, i);
++        if (!bmp) continue;
++
++        AndroidBitmapInfo info;
++        if (AndroidBitmap_getInfo(env, bmp, &info) != ANDROID_BITMAP_RESULT_SUCCESS) {
++            env->DeleteLocalRef(bmp);
++            continue;
++        }
++        if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
++            ALOGE("Frame %d unsupported format=%d", i, info.format);
++            env->DeleteLocalRef(bmp);
++            continue;
++        }
++        if (ptrs.empty()) {
++            width = static_cast<int>(info.width);
++            height = static_cast<int>(info.height);
++            stride = static_cast<int>(info.stride);
++        } else if (static_cast<int>(info.width) != width ||
++                   static_cast<int>(info.height) != height ||
++                   static_cast<int>(info.stride) != stride) {
++            ALOGE("Frame %d dimension mismatch (%ux%u vs %dx%d)",
++                  i, info.width, info.height, width, height);
++            env->DeleteLocalRef(bmp);
++            continue;
++        }
++
++        void* pixels = nullptr;
++        if (AndroidBitmap_lockPixels(env, bmp, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS ||
++            !pixels) {
++            env->DeleteLocalRef(bmp);
++            continue;
++        }
++        bmps.push_back(bmp);
++        ptrs.push_back(static_cast<uint8_t*>(pixels));
++    }
++
++    int rc = -1;
++    if (!ptrs.empty() && width > 8 && height > 8) {
++        if (ptrs.size() >= 2) {
++            runMFNR(ptrs, width, height, stride);
++        }
++        runLTM(ptrs[0], width, height, stride,
++               shadowStrength, highlightStrength, sharpenAmount);
++        rc = 0;
++        ALOGI("nativeProcessBurst: frames=%zu %dx%d done in %lld ms",
++              ptrs.size(), width, height, static_cast<long long>(nowMs() - t0));
++    }
++
++    for (size_t i = 0; i < bmps.size(); ++i) {
++        AndroidBitmap_unlockPixels(env, bmps[i]);
++        env->DeleteLocalRef(bmps[i]);
++    }
++    return rc;
++}
+diff --git a/app/proguard-rules.pro b/app/proguard-rules.pro
+index 286257f..e4ecc47 100644
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -28,3 +28,6 @@
+ 
+ # Suppress warnings for the dynamically loaded camera extensions library
+ -dontwarn androidx.camera.extensions.impl.advanced.**
++
++# Keep JNI entrypoints for native computational photography engine
++-keep class org.lineageos.aperture.camera.ApertureCameraEngine { *; }
+diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+index 5d3c6fa..d0d130d 100644
+--- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
++++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
+@@ -38,6 +38,8 @@ import androidx.activity.enableEdgeToEdge
+ import androidx.activity.viewModels
+ import androidx.appcompat.app.AppCompatActivity
+ import androidx.camera.camera2.interop.CaptureRequestOptions
++import androidx.core.util.toRange
++import org.lineageos.aperture.ext.setAeTargetFpsRange
+ import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+ import androidx.camera.core.AspectRatio
+ import androidx.camera.core.ExperimentalZeroShutterLag
+@@ -683,9 +685,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+                         is Event.PhotoCaptureStatus.ImageSaved -> {
+                             if (!viewModel.inSingleCaptureMode.value) {
+-                                onCapturedMedia(event.output.savedUri)
++                                onCapturedMedia(event.savedUri)
+                             } else {
+-                                event.output.savedUri?.let {
++                                event.savedUri?.let {
+                                     openCapturePreview(it, MediaType.PHOTO)
+                                 }
+                                 event.photoOutputStream?.use {
+@@ -1643,9 +1645,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+             // Set Camera2 CaptureRequest options
+             camera2CameraControl.setCaptureRequestOptions(CaptureRequestOptions.Builder()
+-                .setFrameRate(
++                .setAeTargetFpsRange(
+                     when (cameraConfiguration) {
+-                        is CameraConfiguration.Video -> cameraConfiguration.videoFrameRate
++                        is CameraConfiguration.Video ->
++                            cameraConfiguration.videoFrameRate?.range?.toRange()
++                        is CameraConfiguration.Photo ->
++                            cameraConfiguration.camera.preferredPhotoAeFpsRange
+                         else -> null
+                     }
+                 )
+diff --git a/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
+new file mode 100644
+index 0000000..06db56c
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
+@@ -0,0 +1,41 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.camera
++
++import android.graphics.Bitmap
++import android.util.Log
++
++/**
++ * Native computational photography engine bundled with Aperture.
++ *
++ * Performs global alignment + per-pixel motion-gated Multi-Frame Noise Reduction
++ * (MFNR) across a burst of RGBA_8888 [Bitmap]s into `bitmaps[0]`, followed by
++ * adaptive Local Tone Mapping (shadow lift + highlight protection), independent
++ * Cb/Cr chroma denoising, and edge-aware unsharp masking.
++ */
++object ApertureCameraEngine {
++    private const val LOG_TAG = "ApertureCameraEngine"
++
++    val isAvailable: Boolean = try {
++        System.loadLibrary("aperturecamera")
++        true
++    } catch (e: UnsatisfiedLinkError) {
++        Log.e(LOG_TAG, "Failed to load libaperturecamera", e)
++        false
++    }
++
++    /**
++     * Process 1..N RGBA_8888 bitmaps in-place into `bitmaps[0]`.
++     *
++     * @return 0 on success, negative on error.
++     */
++    external fun nativeProcessBurst(
++        bitmaps: Array<Bitmap>,
++        shadowStrength: Float,
++        highlightStrength: Float,
++        sharpenAmount: Float,
++    ): Int
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
+new file mode 100644
+index 0000000..5f1df8f
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
+@@ -0,0 +1,267 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.aperture.camera
++
++import android.content.ContentValues
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.location.Location
++import android.net.Uri
++import android.os.Build
++import android.os.Environment
++import android.os.Handler
++import android.os.Looper
++import android.provider.MediaStore
++import android.util.Log
++import androidx.camera.core.ImageCapture
++import androidx.camera.core.ImageCaptureException
++import androidx.camera.core.ImageProxy
++import androidx.camera.view.CameraController
++import androidx.exifinterface.media.ExifInterface
++import org.lineageos.aperture.models.Camera
++import org.lineageos.aperture.models.CameraFacing
++import java.io.ByteArrayInputStream
++import java.io.File
++import java.io.FileOutputStream
++import java.text.SimpleDateFormat
++import java.util.Locale
++import java.util.concurrent.Executors
++
++/**
++ * Captures a short burst of JPEG frames via CameraX, merges and tone-maps them
++ * using [ApertureCameraEngine] (MFNR + LTM + chroma denoise + cored sharpening),
++ * and writes the final JPEG with preserved EXIF metadata to MediaStore.
++ */
++object BurstPhotoProcessor {
++    private const val LOG_TAG = "BurstPhotoProcessor"
++    private const val BURST_FRAME_COUNT = 3
++    private const val FILENAME_FORMAT = "yyyy-MM-dd-HH-mm-ss-SSS"
++    private val STORAGE_DESTINATION = "${Environment.DIRECTORY_DCIM}/Camera"
++
++    private val captureExecutor = Executors.newSingleThreadExecutor()
++    private val processingExecutor = Executors.newSingleThreadExecutor()
++    private val mainHandler = Handler(Looper.getMainLooper())
++
++    private val EXIF_TAGS_TO_COPY = arrayOf(
++        ExifInterface.TAG_APERTURE_VALUE,
++        ExifInterface.TAG_DATETIME,
++        ExifInterface.TAG_DATETIME_DIGITIZED,
++        ExifInterface.TAG_DATETIME_ORIGINAL,
++        ExifInterface.TAG_EXPOSURE_BIAS_VALUE,
++        ExifInterface.TAG_EXPOSURE_TIME,
++        ExifInterface.TAG_F_NUMBER,
++        ExifInterface.TAG_FLASH,
++        ExifInterface.TAG_FOCAL_LENGTH,
++        ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
++        ExifInterface.TAG_ISO_SPEED_RATINGS,
++        ExifInterface.TAG_MAKE,
++        ExifInterface.TAG_MODEL,
++        ExifInterface.TAG_ORIENTATION,
++        ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
++        ExifInterface.TAG_SUBSEC_TIME,
++        ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
++        ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,
++        ExifInterface.TAG_WHITE_BALANCE,
++    )
++
++    fun captureAndProcess(
++        context: Context,
++        cameraController: CameraController,
++        camera: Camera,
++        location: Location?,
++        mirrorHorizontal: Boolean,
++        timestamp: Long,
++        onCaptureStarted: () -> Unit,
++        onImageSaved: (Uri?) -> Unit,
++        onError: (ImageCaptureException) -> Unit,
++    ) {
++        val frames = ArrayList<ByteArray>(BURST_FRAME_COUNT)
++        var startedNotified = false
++
++        fun captureNext(index: Int) {
++            cameraController.takePicture(
++                captureExecutor,
++                object : ImageCapture.OnImageCapturedCallback() {
++                    override fun onCaptureStarted() {
++                        if (!startedNotified) {
++                            startedNotified = true
++                            mainHandler.post(onCaptureStarted)
++                        }
++                    }
++
++                    override fun onCaptureSuccess(image: ImageProxy) {
++                        val bytes = try {
++                            val buf = image.planes[0].buffer
++                            ByteArray(buf.remaining()).also { buf.get(it) }
++                        } catch (t: Throwable) {
++                            Log.e(LOG_TAG, "Failed extracting frame $index", t)
++                            null
++                        } finally {
++                            image.close()
++                        }
++
++                        if (bytes != null && bytes.isNotEmpty()) {
++                            frames.add(bytes)
++                        }
++
++                        if (index + 1 < BURST_FRAME_COUNT) {
++                            captureNext(index + 1)
++                        } else {
++                            processAndSave(
++                                context, camera, frames, location, mirrorHorizontal,
++                                timestamp, onImageSaved, onError
++                            )
++                        }
++                    }
++
++                    override fun onError(exception: ImageCaptureException) {
++                        Log.w(LOG_TAG, "Burst frame $index failed: ${exception.message}")
++                        if (frames.isNotEmpty()) {
++                            processAndSave(
++                                context, camera, frames, location, mirrorHorizontal,
++                                timestamp, onImageSaved, onError
++                            )
++                        } else {
++                            mainHandler.post { onError(exception) }
++                        }
++                    }
++                }
++            )
++        }
++
++        captureNext(0)
++    }
++
++    private fun processAndSave(
++        context: Context,
++        camera: Camera,
++        frames: List<ByteArray>,
++        location: Location?,
++        mirrorHorizontal: Boolean,
++        timestamp: Long,
++        onImageSaved: (Uri?) -> Unit,
++        onError: (ImageCaptureException) -> Unit,
++    ) {
++        processingExecutor.execute {
++            val bitmaps = ArrayList<Bitmap>(frames.size)
++            var tempFile: File? = null
++            try {
++                if (frames.isEmpty()) {
++                    throw IllegalStateException("No frames captured")
++                }
++
++                for (i in frames.indices) {
++                    val opts = BitmapFactory.Options().apply {
++                        inPreferredConfig = Bitmap.Config.ARGB_8888
++                        inMutable = (i == 0)
++                    }
++                    val bmp = BitmapFactory.decodeByteArray(frames[i], 0, frames[i].size, opts)
++                    if (bmp != null) {
++                        bitmaps.add(bmp)
++                    }
++                }
++
++                if (bitmaps.isEmpty()) {
++                    throw IllegalStateException("Failed to decode captured JPEG frames")
++                }
++
++                // Stronger shadow lift & denoising for dim Front / UW / Macro sensors.
++                val isDimAuxOrFront = camera.cameraFacing == CameraFacing.FRONT ||
++                    camera.intrinsicZoomRatio < 0.85f ||
++                    camera.cameraId == "2" ||
++                    camera.cameraId == "3"
++                val shadowStrength = if (isDimAuxOrFront) 1.0f else 0.75f
++                val highlightStrength = 0.75f
++                val sharpenAmount = if (isDimAuxOrFront) 0.35f else 0.30f
++
++                val rc = ApertureCameraEngine.nativeProcessBurst(
++                    bitmaps.toTypedArray(),
++                    shadowStrength,
++                    highlightStrength,
++                    sharpenAmount,
++                )
++                Log.i(
++                    LOG_TAG,
++                    "Processed ${bitmaps.size} frames on cam=${camera.cameraId} rc=$rc"
++                )
++
++                // Release secondary frames immediately to keep RAM usage low.
++                for (i in 1 until bitmaps.size) {
++                    bitmaps[i].recycle()
++                }
++
++                // Compress to temp file first so ExifInterface can write full EXIF cleanly.
++                tempFile = File.createTempFile("aperture_mfnr_", ".jpg", context.cacheDir)
++                FileOutputStream(tempFile).use { fos ->
++                    bitmaps[0].compress(Bitmap.CompressFormat.JPEG, 95, fos)
++                }
++                bitmaps[0].recycle()
++                bitmaps.clear()
++
++                // Copy EXIF from reference JPEG + apply FFC mirror & GPS if requested.
++                try {
++                    val srcExif = ExifInterface(ByteArrayInputStream(frames[0]))
++                    val dstExif = ExifInterface(tempFile)
++                    for (tag in EXIF_TAGS_TO_COPY) {
++                        srcExif.getAttribute(tag)?.let { dstExif.setAttribute(tag, it) }
++                    }
++                    if (mirrorHorizontal) {
++                        dstExif.flipHorizontally()
++                    }
++                    if (location != null) {
++                        dstExif.setGpsInfo(location)
++                    }
++                    dstExif.saveAttributes()
++                } catch (e: Throwable) {
++                    Log.w(LOG_TAG, "Failed copying EXIF metadata", e)
++                }
++
++                // Save into MediaStore
++                val displayName = SimpleDateFormat(FILENAME_FORMAT, Locale.US).format(timestamp)
++                val contentValues = ContentValues().apply {
++                    put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
++                    put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
++                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++                        put(MediaStore.Images.Media.RELATIVE_PATH, STORAGE_DESTINATION)
++                        put(MediaStore.Images.Media.IS_PENDING, 1)
++                    }
++                    put(MediaStore.Images.Media.DATE_TAKEN, timestamp)
++                }
++
++                val resolver = context.contentResolver
++                val uri = resolver.insert(
++                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
++                    contentValues
++                ) ?: throw IllegalStateException("MediaStore insert returned null")
++
++                resolver.openOutputStream(uri)?.use { out ->
++                    tempFile.inputStream().use { inp -> inp.copyTo(out) }
++                } ?: throw IllegalStateException("Failed opening MediaStore output stream")
++
++                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++                    val doneValues = ContentValues().apply {
++                        put(MediaStore.Images.Media.IS_PENDING, 0)
++                    }
++                    resolver.update(uri, doneValues, null, null)
++                }
++
++                mainHandler.post { onImageSaved(uri) }
++            } catch (t: Throwable) {
++                Log.e(LOG_TAG, "Burst processing failed", t)
++                bitmaps.forEach { if (!it.isRecycled) it.recycle() }
++                val exc = ImageCaptureException(
++                    ImageCapture.ERROR_UNKNOWN,
++                    "Burst processing failed: ${t.message}",
++                    t
++                )
++                mainHandler.post { onError(exc) }
++            } finally {
++                tempFile?.delete()
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt b/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt
+index 4cff361..6aa128a 100644
+--- a/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt
++++ b/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt
+@@ -35,6 +35,14 @@ fun CaptureRequestOptions.Builder.setFrameRate(
+     frameRate?.range?.toRange(),
+ )
+ 
++@androidx.camera.camera2.interop.ExperimentalCamera2Interop
++fun CaptureRequestOptions.Builder.setAeTargetFpsRange(
++    fpsRange: android.util.Range<Int>?
++) = setOrClearCaptureRequestOption(
++    CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
++    fpsRange,
++)
++
+ @androidx.camera.camera2.interop.ExperimentalCamera2Interop
+ fun CaptureRequestOptions.Builder.setVideoStabilizationMode(
+     videoStabilizationMode: VideoStabilizationMode?
+diff --git a/app/src/main/java/org/lineageos/aperture/models/Camera.kt b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+index 0847e6f..23f3f60 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/Camera.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+@@ -84,6 +84,30 @@ class Camera private constructor(
+         }
+     }
+ 
++    val supportedAeFpsRanges: List<android.util.Range<Int>> =
++        cameraInfo.supportedFrameRateRanges.toList()
++
++    /**
++     * Preferred variable AE target FPS range for photo mode so Auto-Exposure can
++     * lengthen shutter time in dim scenes instead of being pinned at 24/30fps.
++     * Matches stock per-lens minimums (Front 8, UW 10, Main/Macro 7..10, max 30).
++     */
++    val preferredPhotoAeFpsRange: android.util.Range<Int>? = run {
++        val thirtyRanges = supportedAeFpsRanges.filter { it.upper == 30 && it.lower < 30 }
++        when {
++            cameraFacing == CameraFacing.FRONT ->
++                thirtyRanges.firstOrNull { it.lower == 8 }
++                    ?: thirtyRanges.minByOrNull { it.lower }
++            intrinsicZoomRatio < 0.85f || cameraId == "2" ->
++                thirtyRanges.firstOrNull { it.lower == 10 }
++                    ?: thirtyRanges.minByOrNull { it.lower }
++            else ->
++                thirtyRanges.minByOrNull { it.lower }
++        } ?: supportedAeFpsRanges
++            .filter { it.upper >= 24 && it.lower < it.upper }
++            .minByOrNull { it.lower }
++    }
++
+     private val supportedVideoFrameRates = cameraInfo.supportedFrameRateRanges.mapNotNull {
+         FrameRate.fromRange(it.toClosedRange())
+     }.toSet()
+diff --git a/app/src/main/java/org/lineageos/aperture/models/Event.kt b/app/src/main/java/org/lineageos/aperture/models/Event.kt
+index 1cf881f..9e88d81 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/Event.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/Event.kt
+@@ -5,7 +5,7 @@
+ 
+ package org.lineageos.aperture.models
+ 
+-import androidx.camera.core.ImageCapture
++import android.net.Uri
+ import androidx.camera.core.ImageCaptureException
+ import java.io.ByteArrayOutputStream
+ 
+@@ -36,7 +36,7 @@ sealed interface Event {
+         data object CaptureStarted : PhotoCaptureStatus
+ 
+         data class ImageSaved(
+-            val output: ImageCapture.OutputFileResults,
++            val savedUri: Uri?,
+             val photoOutputStream: ByteArrayOutputStream?,
+         ) : PhotoCaptureStatus
+ 
+diff --git a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
+index 0d249b8..8c4b5eb 100644
+--- a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
++++ b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
+@@ -309,9 +309,17 @@ class PreferencesRepository(
+     /**
+      * Desired [EdgeMode].
+      */
++    /**
++     * Enhanced low-light & HDR processing (native MFNR + Local Tone Mapping).
++     */
++    val enhancedPhotoProcessing = primitivePreference(
++        key = "enhanced_photo_processing",
++        defaultValue = true,
++    ).asPreferenceHolder()
++
+     val edgeMode = enumPreference(
+         key = "edge_mode",
+-        defaultValue = null,
++        defaultValue = EdgeMode.HIGH_QUALITY,
+         enumMapper = { it: EdgeMode? ->
+             when (it) {
+                 null -> "default"
+@@ -328,7 +336,7 @@ class PreferencesRepository(
+      */
+     val noiseReductionMode = enumPreference(
+         key = "noise_reduction_mode",
+-        defaultValue = null,
++        defaultValue = NoiseReductionMode.HIGH_QUALITY,
+         enumMapper = { it: NoiseReductionMode? ->
+             when (it) {
+                 null -> "default"
+diff --git a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+index 2fc11c2..6757b3a 100644
+--- a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
++++ b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
+@@ -68,6 +68,8 @@ import org.lineageos.aperture.ext.nextPowerOfTwo
+ import org.lineageos.aperture.ext.previous
+ import org.lineageos.aperture.ext.previousPowerOfTwo
+ import org.lineageos.aperture.ext.thermalStatusFlow
++import org.lineageos.aperture.camera.ApertureCameraEngine
++import org.lineageos.aperture.camera.BurstPhotoProcessor
+ import org.lineageos.aperture.models.Camera
+ import org.lineageos.aperture.models.CameraConfiguration
+ import org.lineageos.aperture.models.CameraFacing
+@@ -1108,7 +1110,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+ 
+                 emitEvent(
+                     Event.PhotoCaptureStatus.ImageSaved(
+-                        output,
++                        output.savedUri,
+                         photoOutputStream,
+                     )
+                 )
+@@ -1147,11 +1149,54 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+                 )
+             }
+ 
+-            else -> cameraController.takePicture(
+-                outputOptions,
+-                ContextCompat.getMainExecutor(applicationContext),
+-                onImageSavedCallback,
+-            )
++            else -> {
++                val photoConfig = _cameraConfiguration.value as? CameraConfiguration.Photo
++                val useBurstEngine = imageOutputFormat == ImageCapture.OUTPUT_FORMAT_JPEG &&
++                    !inSingleCaptureMode.value &&
++                    photoConfig != null &&
++                    photoConfig.extensionMode == ExtensionMode.NONE &&
++                    preferencesRepository.enhancedPhotoProcessing.value &&
++                    ApertureCameraEngine.isAvailable
++
++                if (useBurstEngine) {
++                    BurstPhotoProcessor.captureAndProcess(
++                        context = applicationContext,
++                        cameraController = cameraController,
++                        camera = photoConfig.camera,
++                        location = this@CameraViewModel.location.value,
++                        mirrorHorizontal = cameraFacing.value == CameraFacing.FRONT &&
++                            preferencesRepository.photoFfcMirror.value,
++                        timestamp = timestamp,
++                        onCaptureStarted = {
++                            emitEvent(Event.PhotoCaptureStatus.CaptureStarted)
++                            cameraSoundsUtils.playShutterClick()
++                        },
++                        onImageSaved = { savedUri ->
++                            savedUri?.let { mediaRepository.broadcastNewPicture(it) }
++                            if (imageCount.decrementAndGet() == 0) {
++                                cameraState.value = CameraState.IDLE
++                            }
++                            emitEvent(
++                                Event.PhotoCaptureStatus.ImageSaved(
++                                    savedUri,
++                                    photoOutputStream,
++                                )
++                            )
++                        },
++                        onError = { exc ->
++                            emitEvent(Event.PhotoCaptureStatus.Error(exc))
++                            Log.e(LOG_TAG, "Burst photo capture failed", exc)
++                            cameraState.value = CameraState.IDLE
++                        },
++                    )
++                } else {
++                    cameraController.takePicture(
++                        outputOptions,
++                        ContextCompat.getMainExecutor(applicationContext),
++                        onImageSavedCallback,
++                    )
++                }
++            }
+         }
+     }
+ 
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index b4997eb..6e6fe3f 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -155,6 +155,8 @@
+     <string name="processing_title">Processing</string>
+ 
+     <!-- Processing Preferences -->
++    <string name="enhanced_photo_processing_title">Enhanced low-light &amp; HDR processing</string>
++    <string name="enhanced_photo_processing_summary">Use multi-frame noise reduction and local tone mapping for cleaner, brighter photos</string>
+     <string name="processing_info">On photo mode, when ZSL mode is used, only default and off values will be taken into consideration. For video mode, only default, off and fast values will be taken into consideration.</string>
+     <string name="edge_mode_title">Sharpening</string>
+     <string name="edge_mode_summary">Edge enhancement improves sharpness and details in the captured image.</string>
+diff --git a/app/src/main/res/xml/processing_preferences.xml b/app/src/main/res/xml/processing_preferences.xml
+index 13209d1..cac2444 100644
+--- a/app/src/main/res/xml/processing_preferences.xml
++++ b/app/src/main/res/xml/processing_preferences.xml
+@@ -14,6 +14,13 @@
+             app:selectable="false"
+             app:summary="@string/processing_info" />
+ 
++        <SwitchPreferenceCompat
++            app:defaultValue="true"
++            app:iconSpaceReserved="false"
++            app:key="enhanced_photo_processing"
++            app:summary="@string/enhanced_photo_processing_summary"
++            app:title="@string/enhanced_photo_processing_title" />
++
+         <ListPreference
+             app:defaultValue="default"
+             app:entries="@array/edge_mode_entries"
