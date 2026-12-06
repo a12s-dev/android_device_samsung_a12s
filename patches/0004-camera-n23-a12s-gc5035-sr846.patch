@@ -1,5 +1,5 @@
 diff --git a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
-index a418271..a64b243 100644
+index a418271..d7f1177 100644
 --- a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 +++ b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 @@ -153,6 +153,8 @@ bool m_getSensorGyroSupport(int cameraId)
@@ -37,10 +37,15 @@ index a418271..a64b243 100644
  #else
      case SENSOR_NAME_OV12A10:
          sensorInfo = new ExynosCameraSensor12A10(sensorId);
-@@ -610,6 +622,55 @@ ExynosCameraSensorSR846::ExynosCameraSensorSR846(int sensorId) : ExynosCameraSen
+@@ -608,11 +620,68 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
+ ExynosCameraSensorSR846::ExynosCameraSensorSR846(int sensorId) : ExynosCameraSensor4HABase(sensorId)
+ {
      setUltraWideLensInfo(this);
- };
- 
++    sensitivityRange[MAX] = 3200;
++    exposureTimeRange[MAX] = 500000000L;
++    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
++};
++
 +static void setFrontLensInfo(struct ExynosCameraSensorInfoBase *info)
 +{
 +    info->lensFacing = ANDROID_LENS_FACING_FRONT;
@@ -78,6 +83,10 @@ index a418271..a64b243 100644
 +    setUltraWideLensInfo(this);
 +    focalLength = 1.67f;
 +    focalLengthIn35mmLength = 20;
++    sensitivityRange[MIN] = 50;
++    sensitivityRange[MAX] = 3200;
++    exposureTimeRange[MAX] = 500000000L;
++    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
 +    sensorPhysicalSize[WIDTH] = 2.885f;
 +    sensorPhysicalSize[HEIGHT] = 2.164f;
 +    horizontalViewAngle[SIZE_RATIO_16_9] = 82.0f;
@@ -88,11 +97,25 @@ index a418271..a64b243 100644
 +    horizontalViewAngle[SIZE_RATIO_5_3] = 79.0f;
 +    horizontalViewAngle[SIZE_RATIO_11_9] = 78.0f;
 +    verticalViewAngle = 61.0f;
-+};
-+
+ };
+ 
  ExynosCameraSensorGM2::ExynosCameraSensorGM2(int sensorId) : ExynosCameraSensorGM2Base(sensorId)
  {
-     /* Use ExynosCameraSensorGM2Base Constructor */
+-    /* Use ExynosCameraSensorGM2Base Constructor */
++    exposureTimeRange[MAX] = 500000000L;
++    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
+ };
+ 
+ ExynosCameraSensorHI1336::ExynosCameraSensorHI1336(int sensorId) : ExynosCameraSensorHI1336Base(sensorId)
+@@ -629,6 +698,8 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
+     flashAvailable = ANDROID_FLASH_INFO_AVAILABLE_FALSE;
+     aeModes = AVAILABLE_AE_MODES_NOFLASH;
+     aeModesLength = ARRAY_LENGTH(AVAILABLE_AE_MODES_NOFLASH);
++    exposureTimeRange[MAX] = 500000000L;
++    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
+ };
+ 
+ /* Convert Id to the one for HAL. Refer to the enum CAMERA_ID in ExynosCameraSensorInfoBase.h  */
 diff --git a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.h b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.h
 index 1ea4e69..45c2cfd 100644
 --- a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.h
