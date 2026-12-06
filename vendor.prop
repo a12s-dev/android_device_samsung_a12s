@@ -17,8 +17,17 @@ bluetooth.device.default_name=Galaxy A12
 ##   matching the working a21s; this accelerates SystemUI blur/animations.
 ## - SF renderengine stays GLES (skiaglthreaded): the vendor libGLES_mali.so is
 ##   stable on GLES; the Vulkan SF renderengine path hangs boot on this blob.
-## - Keep vsync phases at stock +1ms (frame-pacing fix).
+## - Restore stock A127FXJ5 SF frame-pacing props (from stock vendor build.prop):
+##   disable_backpressure + 0-phase vsync + latch_unsignaled match the stock UI.
 debug.renderengine.backend=skiaglthreaded
+debug.sf.disable_backpressure=1
+debug.sf.latch_unsignaled=1
+ro.surface_flinger.vsync_event_phase_offset_ns=0
+ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
+debug.sf.high_fps_late_app_phase_offset_ns=0
+debug.sf.high_fps_late_sf_phase_offset_ns=0
+## Samsung active-launch touch boost (from stock vendor build.prop)
+sys.config.activelaunch_enable=true
 
 ## Dalvik heap tuning
 dalvik.vm.heaptargetutilization=0.75
