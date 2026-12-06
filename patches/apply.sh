@@ -8,6 +8,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 apply_one() {
     local repo="$1"
     local patch="$2"
+    if [ ! -d "$ROOT/$repo" ]; then
+        echo "Skipping (missing repo): $repo"
+        return 0
+    fi
     if git -C "$ROOT/$repo" apply --reverse --check "$patch" 2>/dev/null; then
         echo "Already applied: $(basename "$patch") -> $repo"
     else
@@ -18,3 +22,4 @@ apply_one() {
 
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0003-hwc3-fix-brightness-underflow.patch"
 apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0004-camera-n23-a12s-gc5035-sr846.patch"
+apply_one "packages/apps/Aperture" "$HERE/0005-aperture-mfnr-ltm-low-fps.patch"
