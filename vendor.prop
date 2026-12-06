@@ -48,3 +48,12 @@ ro.adb.secure=0
 service.adb.tcp.port=5555
 persist.adb.tcp.port=5555
 persist.sys.debuggable=1
+
+## Stock A127FXJ5 SF frame-pacing & touch input latency
+debug.sf.disable_backpressure=1
+debug.sf.latch_unsignaled=1
+ro.surface_flinger.vsync_event_phase_offset_ns=0
+ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
+debug.sf.high_fps_late_app_phase_offset_ns=0
+debug.sf.high_fps_late_sf_phase_offset_ns=0
+ro.input.resampling=0
