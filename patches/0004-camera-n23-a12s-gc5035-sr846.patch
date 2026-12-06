@@ -1,5 +1,271 @@
+diff --git a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
+index 6691aab..972703d 100644
+--- a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
++++ b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
+@@ -18,6 +18,11 @@
+ /* #define LOG_NDEBUG 0 */
+ #define LOG_TAG "ExynosCameraPipeSWMCSC"
+ #include "ExynosCameraPipeSWMCSC.h"
++#if defined(__aarch64__)
++#include <dlfcn.h>
++#include <stdlib.h>
++#include <string.h>
++#endif
+ 
+ namespace android {
+ 
+@@ -66,6 +71,10 @@ status_t ExynosCameraPipeSWMCSC::create(__unused int32_t *sensorIds)
+ 
+     m_gscDoneThread = new ExynosCameraThread<ExynosCameraPipeSWMCSC>(this, &ExynosCameraPipeSWMCSC::m_gscDoneThreadFunc, "gscDoneThread");
+ 
++#if defined(__aarch64__)
++    m_initTdnr();
++#endif
++
+     return NO_ERROR;
+ }
+ 
+@@ -93,6 +102,10 @@ status_t ExynosCameraPipeSWMCSC::destroy(void)
+     /* sp<Thread> */
+     m_gscDoneThread = NULL;
+ 
++#if defined(__aarch64__)
++    m_destroyTdnr();
++#endif
++
+     ExynosCameraSWPipe::m_destroy();
+ 
+     return NO_ERROR;
+@@ -213,6 +226,10 @@ status_t ExynosCameraPipeSWMCSC::m_run(void)
+ 
+     mcscOutputCrop = streamMeta->output_crop_region;
+ 
++#if defined(__aarch64__)
++    m_runTdnr(newFrame, &srcBuffer, mcscOutputCrop);
++#endif
++
+     /* Run scaler based source size */
+     /*
+     if (mcscOutputCrop[2] * mcscOutputCrop[3] > FHD_PIXEL_SIZE) {
+@@ -731,4 +748,175 @@ uint32_t ExynosCameraPipeSWMCSC::getPipeId(void)
+     return (uint32_t)this->getPipeId(OUTPUT_NODE);
+ }
+ 
++
++#if defined(__aarch64__)
++struct MfbBufferData {
++    void *addr[2];
++    int width;
++    int height;
++    int size[3];
++    int pad;
++};
++
++void ExynosCameraPipeSWMCSC::m_initTdnr(void)
++{
++    if (m_reprocessing || m_tdnrReady)
++        return;
++
++    m_tdnrLib = dlopen("libmfb.so", RTLD_NOW);
++    if (!m_tdnrLib) {
++        CLOGW("TDNR: dlopen(libmfb.so) failed: %s", dlerror());
++        return;
++    }
++
++    m_tdnrCreate        = (int (*)(void **, char *))dlsym(m_tdnrLib, "createInstance");
++    m_tdnrInit          = (int (*)(void *))dlsym(m_tdnrLib, "initialize");
++    m_tdnrDeinit        = (int (*)(void *))dlsym(m_tdnrLib, "deinitialize");
++    m_tdnrLoadTuning    = (int (*)(void *, int, int, int))dlsym(m_tdnrLib, "loadTdnrTuningData");
++    m_tdnrReleaseTuning = (int (*)(void *))dlsym(m_tdnrLib, "releaseTdnrTuningData");
++    m_tdnrCheckSkip     = (int (*)(void *, int))dlsym(m_tdnrLib, "checkSkipFlag");
++    m_tdnrProcess       = (int (*)(void *, void *, void *, int, int, int, int))dlsym(m_tdnrLib, "process");
++
++    if (!m_tdnrCreate || !m_tdnrInit || !m_tdnrDeinit ||
++        !m_tdnrLoadTuning || !m_tdnrReleaseTuning || !m_tdnrCheckSkip || !m_tdnrProcess) {
++        CLOGW("TDNR: missing libmfb.so symbols");
++        m_destroyTdnr();
++        return;
++    }
++
++    int sensorId = getSensorId(m_cameraId);
++    if (m_tdnrCreate(&m_tdnrHandle, const_cast<char *>("a12s")) < 0 || !m_tdnrHandle) {
++        CLOGW("TDNR: createInstance failed");
++        m_destroyTdnr();
++        return;
++    }
++    if (m_tdnrInit(m_tdnrHandle) < 0) {
++        CLOGW("TDNR: initialize failed");
++        m_destroyTdnr();
++        return;
++    }
++    if (m_tdnrLoadTuning(m_tdnrHandle, m_cameraId, sensorId, ISS_SUB_SCENARIO_STILL_PREVIEW) < 0) {
++        CLOGW("TDNR: loadTdnrTuningData failed (cam=%d sensor=%d)", m_cameraId, sensorId);
++        m_destroyTdnr();
++        return;
++    }
++
++    m_tdnrReady = true;
++    CLOGI("TDNR(libmfb) enabled for cam=%d sensor=%d", m_cameraId, sensorId);
++}
++
++void ExynosCameraPipeSWMCSC::m_destroyTdnr(void)
++{
++    if (m_tdnrHandle) {
++        if (m_tdnrReady && m_tdnrReleaseTuning)
++            m_tdnrReleaseTuning(m_tdnrHandle);
++        if (m_tdnrDeinit)
++            m_tdnrDeinit(m_tdnrHandle);
++        m_tdnrHandle = NULL;
++    }
++    m_tdnrReady = false;
++    if (m_tdnrY) {
++        free(m_tdnrY);
++        m_tdnrY = NULL;
++        m_tdnrYSize = 0;
++    }
++    if (m_tdnrUV) {
++        free(m_tdnrUV);
++        m_tdnrUV = NULL;
++        m_tdnrUVSize = 0;
++    }
++    if (m_tdnrLib) {
++        dlclose(m_tdnrLib);
++        m_tdnrLib = NULL;
++    }
++}
++
++void ExynosCameraPipeSWMCSC::m_runTdnr(
++    ExynosCameraFrameSP_sptr_t frame,
++    ExynosCameraBuffer *srcBuffer,
++    uint32_t *mcscOutputCrop)
++{
++    if (!m_tdnrReady || m_reprocessing || !srcBuffer || !mcscOutputCrop)
++        return;
++
++    int w = (int)mcscOutputCrop[2];
++    int h = (int)mcscOutputCrop[3];
++    if (w <= 0 || h <= 0 || (w * h) > (1920 * 1080))
++        return;
++
++    if (!srcBuffer->addr[0] || !srcBuffer->addr[1] ||
++        srcBuffer->size[0] == 0 || srcBuffer->size[1] == 0)
++        return;
++
++    struct camera2_shot_ext shot_ext;
++    memset(&shot_ext, 0, sizeof(shot_ext));
++    if (frame->getDynamicMeta(&shot_ext) != NO_ERROR)
++        return;
++
++    // Noise Index for TDNR. Prefer the ISP-populated value; when the N23 3AA
++    // pipe does not fill udm.ni (it reads 0), derive it from the frame ISO so
++    // libmfb's checkSkipFlag activates TDNR on noisy/high-ISO frames.
++    int noiseIndex = (int)shot_ext.shot.udm.ni.currentFrameNoiseIndex;
++    if (noiseIndex <= 0) {
++        noiseIndex = (int)shot_ext.shot.dm.sensor.sensitivity;
++    }
++    bool tdnrSkip = (m_tdnrCheckSkip(m_tdnrHandle, noiseIndex) != 0);
++    if (m_tdnrFrameLog % 60 == 0 || m_tdnrFrameLog < 3) {
++        CLOGI("TDNR(libmfb) frame=%u cam=%d sensor=%d %dx%d ni=%d skip=%d",
++              frame->getFrameCount(), m_cameraId, getSensorId(m_cameraId),
++              w, h, noiseIndex, (int)tdnrSkip);
++    }
++    m_tdnrFrameLog++;
++    if (tdnrSkip)
++        return;
++
++    size_t ySize = srcBuffer->size[0];
++    size_t uvSize = srcBuffer->size[1];
++    if (ySize > m_tdnrYSize) {
++        void *p = realloc(m_tdnrY, ySize);
++        if (!p) return;
++        m_tdnrY = p;
++        m_tdnrYSize = ySize;
++    }
++    if (uvSize > m_tdnrUVSize) {
++        void *p = realloc(m_tdnrUV, uvSize);
++        if (!p) return;
++        m_tdnrUV = p;
++        m_tdnrUVSize = uvSize;
++    }
++
++    MfbBufferData src = {};
++    src.addr[0] = srcBuffer->addr[0];
++    src.addr[1] = srcBuffer->addr[1];
++    src.width   = w;
++    src.height  = h;
++    src.size[0] = (int)ySize;
++    src.size[1] = (int)uvSize;
++    src.size[2] = 0;
++
++    MfbBufferData dst = {};
++    dst.addr[0] = m_tdnrY;
++    dst.addr[1] = m_tdnrUV;
++    dst.width   = w;
++    dst.height  = h;
++    dst.size[0] = (int)ySize;
++    dst.size[1] = (int)uvSize;
++    dst.size[2] = 0;
++
++    int rc = m_tdnrProcess(m_tdnrHandle, &src, &dst, w, h, noiseIndex, (int)frame->getFrameCount());
++    if (rc == 0) {
++        memcpy(srcBuffer->addr[0], m_tdnrY, ySize);
++        memcpy(srcBuffer->addr[1], m_tdnrUV, uvSize);
++        if (m_tdnrLogCount < 3) {
++            CLOGI("TDNR(libmfb) denoised frame %u: cam=%d %dx%d ni=%d ret=0",
++                  frame->getFrameCount(), m_cameraId, w, h, noiseIndex);
++            m_tdnrLogCount++;
++        }
++    } else if (m_tdnrLogCount < 3) {
++        CLOGI("TDNR(libmfb) process ret=%d frame=%u %dx%d ni=%d", rc,
++              frame->getFrameCount(), w, h, noiseIndex);
++    }
++}
++#endif
++
+ }; /* namespace android */
+diff --git a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.h b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.h
+index 6381e24..63cbec9 100644
+--- a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.h
++++ b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.h
+@@ -61,6 +61,11 @@ protected:
+ private:
+     void                    m_init(camera_device_info_t *m_deviceInfo);
+     bool                    m_checkThreadLoop(frame_queue_t *queue);
++#if defined(__aarch64__)
++    void                    m_initTdnr(void);
++    void                    m_destroyTdnr(void);
++    void                    m_runTdnr(ExynosCameraFrameSP_sptr_t frame, ExynosCameraBuffer *srcBuffer, uint32_t *mcscOutputCrop);
++#endif
+ 
+ private:
+     sp<Thread>              m_gscDoneThread;
+@@ -68,6 +73,24 @@ private:
+     frame_queue_t          *m_gscFrameDoneQ[MAX_NODE];
+     ExynosCameraPipe       *m_gscPipes[MAX_NODE];
+     camera_device_info_t   *m_deviceInfo;
++#if defined(__aarch64__)
++    void                   *m_tdnrLib;
++    void                   *m_tdnrHandle;
++    bool                    m_tdnrReady;
++    void                   *m_tdnrY;
++    void                   *m_tdnrUV;
++    size_t                  m_tdnrYSize;
++    size_t                  m_tdnrUVSize;
++    int                     m_tdnrLogCount;
++    uint32_t                m_tdnrFrameLog;
++    int                   (*m_tdnrCreate)(void **, char *);
++    int                   (*m_tdnrInit)(void *);
++    int                   (*m_tdnrDeinit)(void *);
++    int                   (*m_tdnrLoadTuning)(void *, int, int, int);
++    int                   (*m_tdnrReleaseTuning)(void *);
++    int                   (*m_tdnrCheckSkip)(void *, int);
++    int                   (*m_tdnrProcess)(void *, void *, void *, int, int, int, int);
++#endif
+ };
+ 
+ }; /* namespace android */
 diff --git a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
-index a418271..d7f1177 100644
+index a418271..dfed783 100644
 --- a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 +++ b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 @@ -153,6 +153,8 @@ bool m_getSensorGyroSupport(int cameraId)
@@ -37,13 +303,34 @@ index a418271..d7f1177 100644
  #else
      case SENSOR_NAME_OV12A10:
          sensorInfo = new ExynosCameraSensor12A10(sensorId);
-@@ -608,11 +620,68 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
+@@ -605,14 +617,97 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
+     setUltraWideLensInfo(this);
+ };
+ 
++static int A12S_GM2_RAW_OUTPUT_LIST[][SIZE_OF_RESOLUTION] = {
++    { 4000, 3000, 33331760, SIZE_RATIO_4_3 },
++};
++static int A12S_GC5035_RAW_OUTPUT_LIST[][SIZE_OF_RESOLUTION] = {
++    { 2576, 1932, 33331760, SIZE_RATIO_4_3 },
++};
++static int A12S_SR846_RAW_OUTPUT_LIST[][SIZE_OF_RESOLUTION] = {
++    { 3264, 2448, 33331760, SIZE_RATIO_4_3 },
++};
++static int A12S_GC02M1_RAW_OUTPUT_LIST[][SIZE_OF_RESOLUTION] = {
++    { 1600, 1200, 33331760, SIZE_RATIO_4_3 },
++};
++
  ExynosCameraSensorSR846::ExynosCameraSensorSR846(int sensorId) : ExynosCameraSensor4HABase(sensorId)
  {
      setUltraWideLensInfo(this);
 +    sensitivityRange[MAX] = 3200;
 +    exposureTimeRange[MAX] = 500000000L;
-+    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
++    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    maxAnalogSensitivity = 800;
++    rawOutputList = A12S_SR846_RAW_OUTPUT_LIST;
++    rawOutputListMax = sizeof(A12S_SR846_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
++    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
++    supportedCapabilities |= (CAPABILITIES_RAW | CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
 +};
 +
 +static void setFrontLensInfo(struct ExynosCameraSensorInfoBase *info)
@@ -86,7 +373,11 @@ index a418271..d7f1177 100644
 +    sensitivityRange[MIN] = 50;
 +    sensitivityRange[MAX] = 3200;
 +    exposureTimeRange[MAX] = 500000000L;
-+    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
++    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    rawOutputList = A12S_GC5035_RAW_OUTPUT_LIST;
++    rawOutputListMax = sizeof(A12S_GC5035_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
++    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
++    supportedCapabilities |= (CAPABILITIES_RAW | CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
 +    sensorPhysicalSize[WIDTH] = 2.885f;
 +    sensorPhysicalSize[HEIGHT] = 2.164f;
 +    horizontalViewAngle[SIZE_RATIO_16_9] = 82.0f;
@@ -103,16 +394,24 @@ index a418271..d7f1177 100644
  {
 -    /* Use ExynosCameraSensorGM2Base Constructor */
 +    exposureTimeRange[MAX] = 500000000L;
-+    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
++    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    rawOutputList = A12S_GM2_RAW_OUTPUT_LIST;
++    rawOutputListMax = sizeof(A12S_GM2_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
++    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
++    supportedCapabilities |= (CAPABILITIES_RAW | CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
  };
  
  ExynosCameraSensorHI1336::ExynosCameraSensorHI1336(int sensorId) : ExynosCameraSensorHI1336Base(sensorId)
-@@ -629,6 +698,8 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
+@@ -629,6 +724,12 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
      flashAvailable = ANDROID_FLASH_INFO_AVAILABLE_FALSE;
      aeModes = AVAILABLE_AE_MODES_NOFLASH;
      aeModesLength = ARRAY_LENGTH(AVAILABLE_AE_MODES_NOFLASH);
 +    exposureTimeRange[MAX] = 500000000L;
-+    supportedCapabilities |= (CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
++    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    rawOutputList = A12S_GC02M1_RAW_OUTPUT_LIST;
++    rawOutputListMax = sizeof(A12S_GC02M1_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
++    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
++    supportedCapabilities |= (CAPABILITIES_RAW | CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
  };
  
  /* Convert Id to the one for HAL. Refer to the enum CAMERA_ID in ExynosCameraSensorInfoBase.h  */
