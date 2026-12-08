@@ -17,13 +17,25 @@ bluetooth.device.default_name=Galaxy A12
 ##   matching the working a21s; this accelerates SystemUI blur/animations.
 ## - SF renderengine stays GLES (skiaglthreaded): the vendor libGLES_mali.so is
 ##   stable on GLES; the Vulkan SF renderengine path hangs boot on this blob.
-## - Keep vsync phases at stock +1ms (frame-pacing fix).
+## - Restore stock A127FXJ5 SF frame-pacing props (from stock vendor build.prop):
+##   disable_backpressure + 0-phase vsync + latch_unsignaled match the stock UI.
 debug.renderengine.backend=skiaglthreaded
+debug.sf.disable_backpressure=1
+debug.sf.latch_unsignaled=1
+ro.surface_flinger.vsync_event_phase_offset_ns=0
+ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
+debug.sf.high_fps_late_app_phase_offset_ns=0
+debug.sf.high_fps_late_sf_phase_offset_ns=0
+## Samsung active-launch touch boost (from stock vendor build.prop)
+sys.config.activelaunch_enable=true
 
 ## Dalvik heap tuning
 dalvik.vm.heaptargetutilization=0.75
 dalvik.vm.heapminfree=512k
 dalvik.vm.heapmaxfree=8m
+
+## Stock touch input latency (disable 5ms resampling jitter)
+ro.input.resampling=0
 
 ## HWUI ADPF hints
 debug.hwui.use_hint_manager=true
@@ -33,6 +45,13 @@ ro.vendor.vibrator_hal.click_duration=14
 ro.vendor.vibrator_hal.tick_duration=8
 ro.vendor.vibrator_hal.texture_tick_duration=6
 
+## ADB on boot (userdebug)
+persist.sys.usb.config=adb
+ro.adb.secure=0
+service.adb.tcp.port=5555
+persist.adb.tcp.port=5555
+persist.sys.debuggable=1
+
 ## LMKD PSI tuning (prevents kswapd UI stalls on 4GB RAM with full GMS)
 ro.lmk.use_psi=true
 ro.lmk.psi_partial_stall_ms=70
@@ -41,19 +60,3 @@ ro.lmk.thrashing_limit=100
 ro.lmk.thrashing_limit_decay=25
 ro.lmk.swap_free_low_percentage=20
 ro.lmk.swap_util_max=90
-
-## ADB on boot (userdebug)
-persist.sys.usb.config=adb
-ro.adb.secure=0
-service.adb.tcp.port=5555
-persist.adb.tcp.port=5555
-persist.sys.debuggable=1
-
-## Stock A127FXJ5 SF frame-pacing & touch input latency
-debug.sf.disable_backpressure=1
-debug.sf.latch_unsignaled=1
-ro.surface_flinger.vsync_event_phase_offset_ns=0
-ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
-debug.sf.high_fps_late_app_phase_offset_ns=0
-debug.sf.high_fps_late_sf_phase_offset_ns=0
-ro.input.resampling=0
