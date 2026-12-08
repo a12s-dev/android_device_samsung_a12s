@@ -781,7 +781,7 @@ index 0000000..5f1df8f
 +                        }
 +
 +                        if (index + 1 < BURST_FRAME_COUNT) {
-+                            captureNext(index + 1)
++                            mainHandler.post { captureNext(index + 1) }
 +                        } else {
 +                            processAndSave(
 +                                context, camera, frames, location, mirrorHorizontal,
