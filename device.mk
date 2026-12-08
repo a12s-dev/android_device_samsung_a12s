@@ -40,8 +40,10 @@ PRODUCT_COPY_FILES += \
 DEVICE_PACKAGE_OVERLAYS += device/samsung/a12s/overlay
 
 # Consistent release signing keys (stored under vendor/lineage-priv/keys)
+ifneq ($(wildcard vendor/lineage-priv/keys/releasekey.x509.pem),)
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
 PRODUCT_EXTRA_RECOVERY_KEYS := vendor/lineage-priv/keys/releasekey
 PRODUCT_MAINLINE_SEPOLICY_DEV_CERTIFICATES := vendor/lineage-priv/keys
 PRODUCT_MAINLINE_BLUETOOTH_SEPOLICY_DEV_CERTIFICATES := vendor/lineage-priv/keys
 PRODUCT_OTACERT := vendor/lineage-priv/keys/releasekey.x509.pem
+endif
