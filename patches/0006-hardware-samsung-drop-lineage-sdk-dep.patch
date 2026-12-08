@@ -1,0 +1,144 @@
+diff --git a/packages/AdvancedDisplay/Android.bp b/packages/AdvancedDisplay/Android.bp
+index 0b08da1..ef36c2d 100644
+--- a/packages/AdvancedDisplay/Android.bp
++++ b/packages/AdvancedDisplay/Android.bp
+@@ -13,7 +13,6 @@ android_app {
+     platform_apis: true,
+ 
+     static_libs: [
+-        "org.lineageos.platform.internal",
+         "org.lineageos.settings.resources",
+     ],
+ 
+diff --git a/packages/AdvancedDisplay/src/org/lineageos/internal/util/FileUtils.java b/packages/AdvancedDisplay/src/org/lineageos/internal/util/FileUtils.java
+new file mode 100644
+index 0000000..e69de29
+diff --git a/packages/AdvancedDisplay/src/org/lineageos/settings/device/AdvancedDisplayFragment.java b/packages/AdvancedDisplay/src/org/lineageos/settings/device/AdvancedDisplayFragment.java
+index 8348b1f..5c4f0de 100644
+--- a/packages/AdvancedDisplay/src/org/lineageos/settings/device/AdvancedDisplayFragment.java
++++ b/packages/AdvancedDisplay/src/org/lineageos/settings/device/AdvancedDisplayFragment.java
+@@ -23,7 +23,7 @@ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+ 
+ import org.lineageos.settings.device.R;
+ 
+-import org.lineageos.internal.util.FileUtils;
++import java.io.File;
+ 
+ public class AdvancedDisplayFragment extends SettingsBasePreferenceFragment {
+     private mDNIeScenario mmDNIeScenario;
+@@ -37,10 +37,10 @@ public class AdvancedDisplayFragment extends SettingsBasePreferenceFragment {
+         /* mDNIe */
+         mmDNIeScenario = (mDNIeScenario) findPreference(Constants.KEY_MDNIE_SCENARIO);
+         mmDNIeScenario.setEnabled(
+-                FileUtils.isFileWritable(res.getString(R.string.mdnie_scenario_sysfs_file)));
++                new File(res.getString(R.string.mdnie_scenario_sysfs_file)).canWrite());
+ 
+         mmDNIeAccessibility = (mDNIeAccessibility) findPreference(Constants.KEY_MDNIE_ACCESSIBILITY);
+         mmDNIeAccessibility.setEnabled(
+-                FileUtils.isFileWritable(res.getString(R.string.mdnie_accessibility_sysfs_file)));
++                new File(res.getString(R.string.mdnie_accessibility_sysfs_file)).canWrite());
+     }
+ }
+diff --git a/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeAccessibility.java b/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeAccessibility.java
+index a284966..8e55df0 100644
+--- a/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeAccessibility.java
++++ b/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeAccessibility.java
+@@ -25,7 +25,9 @@ import androidx.preference.ListPreference;
+ import androidx.preference.Preference;
+ import androidx.preference.PreferenceManager;
+ 
+-import org.lineageos.internal.util.FileUtils;
++import java.io.File;
++import java.io.FileWriter;
++import java.io.IOException;
+ 
+ public class mDNIeAccessibility extends ListPreference implements Preference.OnPreferenceChangeListener {
+ 
+@@ -43,16 +45,16 @@ public class mDNIeAccessibility extends ListPreference implements Preference.OnP
+      */
+     public static void restore(Context context) {
+         FILE = context.getResources().getString(R.string.mdnie_accessibility_sysfs_file);
+-        if (!FileUtils.isFileWritable(FILE)) {
++        if (!new File(FILE).canWrite()) {
+             return;
+         }
+ 
+         SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+-        FileUtils.writeLine(FILE, sharedPrefs.getString(Constants.KEY_MDNIE_ACCESSIBILITY, "0"));
++        try (FileWriter w = new FileWriter(FILE)) { w.write(sharedPrefs.getString(Constants.KEY_MDNIE_ACCESSIBILITY, "0")); } catch (IOException ignored) {}
+     }
+ 
+     public boolean onPreferenceChange(Preference preference, Object newValue) {
+-        FileUtils.writeLine(FILE, (String) newValue);
++        try (FileWriter w = new FileWriter(FILE)) { w.write((String) newValue); } catch (IOException ignored) {}
+         return true;
+     }
+ }
+diff --git a/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeScenario.java b/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeScenario.java
+index 37d5792..3d6bf07 100644
+--- a/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeScenario.java
++++ b/packages/AdvancedDisplay/src/org/lineageos/settings/device/mDNIeScenario.java
+@@ -25,7 +25,9 @@ import androidx.preference.ListPreference;
+ import androidx.preference.Preference;
+ import androidx.preference.PreferenceManager;
+ 
+-import org.lineageos.internal.util.FileUtils;
++import java.io.File;
++import java.io.FileWriter;
++import java.io.IOException;
+ 
+ public class mDNIeScenario extends ListPreference implements Preference.OnPreferenceChangeListener {
+ 
+@@ -43,16 +45,16 @@ public class mDNIeScenario extends ListPreference implements Preference.OnPrefer
+      */
+     public static void restore(Context context) {
+         FILE = context.getResources().getString(R.string.mdnie_scenario_sysfs_file);
+-        if (!FileUtils.isFileWritable(FILE)) {
++        if (!new File(FILE).canWrite()) {
+             return;
+         }
+ 
+         SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+-        FileUtils.writeLine(FILE, sharedPrefs.getString(Constants.KEY_MDNIE_SCENARIO, "0"));
++        try (FileWriter w = new FileWriter(FILE)) { w.write(sharedPrefs.getString(Constants.KEY_MDNIE_SCENARIO, "0")); } catch (IOException ignored) {}
+     }
+ 
+     public boolean onPreferenceChange(Preference preference, Object newValue) {
+-        FileUtils.writeLine(FILE, (String) newValue);
++        try (FileWriter w = new FileWriter(FILE)) { w.write((String) newValue); } catch (IOException ignored) {}
+         return true;
+     }
+ }
+diff --git a/packages/Doze/Android.bp b/packages/Doze/Android.bp
+index c4032d5..9a0cea2 100644
+--- a/packages/Doze/Android.bp
++++ b/packages/Doze/Android.bp
+@@ -17,7 +17,6 @@ android_app {
+     static_libs: [
+         "androidx.window.extensions",
+         "androidx.window.sidecar",
+-        "org.lineageos.platform.internal",
+         "org.lineageos.settings.resources",
+     ],
+ 
+diff --git a/packages/Doze/src/org/lineageos/settings/doze/SamsungDozeSettings.java b/packages/Doze/src/org/lineageos/settings/doze/SamsungDozeSettings.java
+index d8c506f..e0c14e4 100644
+--- a/packages/Doze/src/org/lineageos/settings/doze/SamsungDozeSettings.java
++++ b/packages/Doze/src/org/lineageos/settings/doze/SamsungDozeSettings.java
+@@ -26,7 +26,6 @@ import androidx.preference.SwitchPreferenceCompat;
+ import com.android.settingslib.widget.MainSwitchPreference;
+ import com.android.settingslib.widget.SettingsBasePreferenceFragment;
+ 
+-import org.lineageos.internal.util.ScreenType;
+ 
+ public class SamsungDozeSettings extends SettingsBasePreferenceFragment
+         implements Preference.OnPreferenceChangeListener {
+@@ -86,7 +85,7 @@ public class SamsungDozeSettings extends SettingsBasePreferenceFragment
+         super.onResume();
+ 
+         // If running on a phone, remove padding around the listview
+-        if (!ScreenType.isTablet(getContext())) {
++        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+             getListView().setPadding(0, 0, 0, 0);
+         }
+     }
