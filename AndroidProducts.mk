@@ -5,4 +5,4 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/aosp_a12s.mk
+    $(LOCAL_DIR)/custom_a12s.mk
