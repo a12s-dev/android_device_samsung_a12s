@@ -37,7 +37,7 @@ $(call inherit-product, vendor/custom/config/common_full_phone.mk)
 
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
-PRODUCT_NAME := aosp_a12s
+PRODUCT_NAME := custom_a12s
 PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-A127F
 PRODUCT_MANUFACTURER := samsung
