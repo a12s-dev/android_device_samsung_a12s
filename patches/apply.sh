@@ -23,3 +23,5 @@ apply_one() {
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0003-hwc3-fix-brightness-underflow.patch"
 apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0004-camera-n23-a12s-gc5035-sr846.patch"
 apply_one "packages/apps/Aperture" "$HERE/0005-aperture-mfnr-ltm-low-fps.patch"
+
+apply_one "hardware/samsung" "$HERE/0006-hardware-samsung-drop-lineage-sdk-dep.patch"
