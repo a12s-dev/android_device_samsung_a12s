@@ -1,5 +1,5 @@
 #
-# Copyright (C) 2020-2026 The LineageOS Project
+# Copyright (C) 2020-2025 The LineageOS Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -30,9 +30,11 @@ TARGET_SCREEN_WIDTH := 720
 ## A12s has no gyroscope for Quick Tap
 TARGET_SUPPORTS_QUICK_TAP := false
 
-## Inherit common EvolutionX stuff
+## Inherit some common EvolutionX stuff
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
+## Device identifier, this must come after all inclusions
+PRODUCT_DEVICE := a12s
 ## Enforce 4GB RAM Dalvik heap tuning after EvolutionX defaults
 PRODUCT_SYSTEM_PROPERTIES += \
     dalvik.vm.heapstartsize=8m \
@@ -42,8 +44,6 @@ PRODUCT_SYSTEM_PROPERTIES += \
     dalvik.vm.heapminfree=512k \
     dalvik.vm.heapmaxfree=8m
 
-## Device identifier, this must come after all inclusions
-PRODUCT_DEVICE := a12s
 PRODUCT_NAME := evolution_a12s
 PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-A127F
