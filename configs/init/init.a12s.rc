@@ -38,11 +38,19 @@ on boot
     write /sys/class/input_booster/enable_event 1
     write /sys/class/input_booster/touch/head "130 1456000 1456000 1352000 0 1 1"
     write /sys/class/input_booster/touch/tail "300 1157000 1157000 1014000 0 1 1"
+    # Active-launch amp-to-app switch (stock touch boost)
+    setprop sys.config.amp_to_app_switch 6000
 
 on property:sys.boot_completed=1
     write /dev/cpuset/background/cpus 0-2
     write /proc/sys/vm/min_free_order_shift 4
     write /sys/module/zram/parameters/zram_balance_ratio 40
+
+    # Schedutil rate limits (fast ramp up, slow ramp down) for both clusters
+    write /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpufreq/policy0/schedutil/down_rate_limit_us 6000
+    write /sys/devices/system/cpu/cpufreq/policy4/schedutil/up_rate_limit_us 500
+    write /sys/devices/system/cpu/cpufreq/policy4/schedutil/down_rate_limit_us 6000
 
     # eMMC 5.1 I/O queue and VM tuning
     write /sys/block/mmcblk0/queue/nr_requests 128
@@ -50,4 +58,4 @@ on property:sys.boot_completed=1
     write /sys/block/mmcblk0/queue/add_random 0
     write /sys/block/mmcblk0/queue/read_ahead_kb 256
     write /proc/sys/vm/page-cluster 0
-    write /proc/sys/vm/swappiness 60
+    write /proc/sys/vm/swappiness 100
