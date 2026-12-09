@@ -1,0 +1,5 @@
+## Bluetooth name
+bluetooth.device.default_name=Galaxy M12
+
+## Fingerprint (side-mounted power button)
+ro.vendor.fingerprint.type=side
