@@ -1,8 +1,8 @@
 diff --git a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
-index 6691aab..972703d 100644
+index 6691aab..d217621 100644
 --- a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
 +++ b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
-@@ -18,6 +18,11 @@
+@@ -18,6 +18,12 @@
  /* #define LOG_NDEBUG 0 */
  #define LOG_TAG "ExynosCameraPipeSWMCSC"
  #include "ExynosCameraPipeSWMCSC.h"
@@ -15,7 +15,7 @@ index 6691aab..972703d 100644
  
  namespace android {
  
-@@ -66,6 +71,10 @@ status_t ExynosCameraPipeSWMCSC::create(__unused int32_t *sensorIds)
+@@ -66,6 +72,10 @@ status_t ExynosCameraPipeSWMCSC::create(__unused int32_t *sensorIds)
  
      m_gscDoneThread = new ExynosCameraThread<ExynosCameraPipeSWMCSC>(this, &ExynosCameraPipeSWMCSC::m_gscDoneThreadFunc, "gscDoneThread");
  
@@ -26,7 +26,7 @@ index 6691aab..972703d 100644
      return NO_ERROR;
  }
  
-@@ -93,6 +102,10 @@ status_t ExynosCameraPipeSWMCSC::destroy(void)
+@@ -93,6 +103,10 @@ status_t ExynosCameraPipeSWMCSC::destroy(void)
      /* sp<Thread> */
      m_gscDoneThread = NULL;
  
@@ -37,7 +37,7 @@ index 6691aab..972703d 100644
      ExynosCameraSWPipe::m_destroy();
  
      return NO_ERROR;
-@@ -213,6 +226,10 @@ status_t ExynosCameraPipeSWMCSC::m_run(void)
+@@ -213,6 +227,10 @@ status_t ExynosCameraPipeSWMCSC::m_run(void)
  
      mcscOutputCrop = streamMeta->output_crop_region;
  
@@ -48,7 +48,7 @@ index 6691aab..972703d 100644
      /* Run scaler based source size */
      /*
      if (mcscOutputCrop[2] * mcscOutputCrop[3] > FHD_PIXEL_SIZE) {
-@@ -731,4 +748,175 @@ uint32_t ExynosCameraPipeSWMCSC::getPipeId(void)
+@@ -731,4 +749,181 @@ uint32_t ExynosCameraPipeSWMCSC::getPipeId(void)
      return (uint32_t)this->getPipeId(OUTPUT_NODE);
  }
  
@@ -67,9 +67,7 @@ index 6691aab..972703d 100644
 +    if (m_reprocessing || m_tdnrReady)
 +        return;
 +
-+    /* Vmuru: the libmfb TDNR path is opt-in until its buffer ABI is
-+     * validated against mfb::MFB::MFB_Run(); enable with
-+     * setprop persist.vmuru.tdnr 1 */
++    /* Vmuru: libmfb TDNR is opt-in until its buffer ABI is validated. */
 +    char tdnr_prop[PROP_VALUE_MAX] = {0};
 +    property_get("persist.vmuru.tdnr", tdnr_prop, "0");
 +    if (tdnr_prop[0] != '1')
