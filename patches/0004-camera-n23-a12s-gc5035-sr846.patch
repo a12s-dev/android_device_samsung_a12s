@@ -10,6 +10,7 @@ index 6691aab..972703d 100644
 +#include <dlfcn.h>
 +#include <stdlib.h>
 +#include <string.h>
++#include <cutils/properties.h>
 +#endif
  
  namespace android {
@@ -64,6 +65,14 @@ index 6691aab..972703d 100644
 +void ExynosCameraPipeSWMCSC::m_initTdnr(void)
 +{
 +    if (m_reprocessing || m_tdnrReady)
++        return;
++
++    /* Vmuru: the libmfb TDNR path is opt-in until its buffer ABI is
++     * validated against mfb::MFB::MFB_Run(); enable with
++     * setprop persist.vmuru.tdnr 1 */
++    char tdnr_prop[PROP_VALUE_MAX] = {0};
++    property_get("persist.vmuru.tdnr", tdnr_prop, "0");
++    if (tdnr_prop[0] != '1')
 +        return;
 +
 +    m_tdnrLib = dlopen("libmfb.so", RTLD_NOW);
