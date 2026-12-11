@@ -1,0 +1,11 @@
+## Bluetooth name
+bluetooth.device.default_name=Galaxy M12
+
+## Fingerprint (side-mounted power button)
+ro.vendor.fingerprint.type=side
+
+## Display (90Hz adaptive refresh rate timers)
+ro.surface_flinger.set_display_power_timer_ms=300
+ro.surface_flinger.set_idle_timer_ms=600
+ro.surface_flinger.set_touch_timer_ms=300
+ro.surface_flinger.use_content_detection_for_refresh_rate=true
