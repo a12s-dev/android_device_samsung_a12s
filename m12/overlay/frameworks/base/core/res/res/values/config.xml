@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+
+    <!-- Galaxy M12 90Hz panels -->
+    <integer name="config_defaultRefreshRate">90</integer>
+    <integer name="config_defaultPeakRefreshRate">90</integer>
+
+    <!-- Galaxy M12 waterdrop notch cutout -->
+    <string translatable="false" name="config_mainBuiltInDisplayCutout">M 0,0 H -88 V 45 H 88 V 0 H 0 Z</string>
+
+</resources>
