@@ -27,11 +27,23 @@ $(call inherit-product, device/samsung/a12s/device.mk)
 TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
 
+## A12s has no gyroscope for Quick Tap
+TARGET_SUPPORTS_QUICK_TAP := false
+
 ## Inherit some common Lineage stuff
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
+
+## Enforce 4GB RAM Dalvik heap tuning
+PRODUCT_SYSTEM_PROPERTIES += \
+    dalvik.vm.heapstartsize=8m \
+    dalvik.vm.heapgrowthlimit=192m \
+    dalvik.vm.heapsize=512m \
+    dalvik.vm.heaptargetutilization=0.75 \
+    dalvik.vm.heapminfree=512k \
+    dalvik.vm.heapmaxfree=8m
 PRODUCT_NAME := lineage_a12s
 PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-A127F
