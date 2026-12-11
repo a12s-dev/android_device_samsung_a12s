@@ -69,7 +69,7 @@ index 6691aab..d217621 100644
 +
 +    /* Vmuru: libmfb TDNR is opt-in until its buffer ABI is validated. */
 +    char tdnr_prop[PROP_VALUE_MAX] = {0};
-+    property_get("persist.vmuru.tdnr", tdnr_prop, "0");
++    property_get("persist.vendor.vmuru.tdnr", tdnr_prop, "0");
 +    if (tdnr_prop[0] != '1')
 +        return;
 +
