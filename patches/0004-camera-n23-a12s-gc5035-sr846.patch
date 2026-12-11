@@ -271,8 +271,32 @@ index 6381e24..63cbec9 100644
  };
  
  }; /* namespace android */
+diff --git a/N23/hal3/exynos3830/ExynosCameraConfig.h b/N23/hal3/exynos3830/ExynosCameraConfig.h
+index b75e982..3ce86eb 100644
+--- a/N23/hal3/exynos3830/ExynosCameraConfig.h
++++ b/N23/hal3/exynos3830/ExynosCameraConfig.h
+@@ -676,8 +676,19 @@ enum CAMERA_SERV_ID {
+  * rear2 is the ultra wide (CAMERA_ID_BACK_3), rear3 the depth sensor
+  * (CAMERA_ID_BACK_2) and rear4 the macro (CAMERA_ID_BACK_4).
+  */
++#if (BACK_2_CAMERA_SENSOR_NAME == SENSOR_NAME_GC5035)
++/*
++ * On Galaxy A12s (SM-A127F) and Galaxy M12 (SM-M127F/G/N), DTS maps:
++ *   SS2 (rear2_sensorid = 214) -> GC02M1 Depth (BACK_1 / CAMERA_ID_BACK_2)
++ *   SS3 (rear3_sensorid = 210) -> GC5035 Ultrawide (BACK_2 / CAMERA_ID_BACK_3)
++ *   SS4 (rear4_sensorid = 214) -> GC02M1 Macro (BACK_3 / CAMERA_ID_BACK_4)
++ */
++#define SENSOR_NAME_PATH_BACK_1 "/sys/class/camera/rear/rear2_sensorid"
++#define SENSOR_NAME_PATH_BACK_2 "/sys/class/camera/rear/rear3_sensorid"
++#else
+ #define SENSOR_NAME_PATH_BACK_1 "/sys/class/camera/rear/rear3_sensorid"
+ #define SENSOR_NAME_PATH_BACK_2 "/sys/class/camera/rear/rear2_sensorid"
++#endif
+ #define SENSOR_NAME_PATH_BACK_3 "/sys/class/camera/rear/rear4_sensorid"
+ #define SENSOR_NAME_PATH_FRONT "/sys/class/camera/front/front_sensorid"
+ #define SENSOR_NAME_PATH_SECURE "/sys/class/camera/secure/secure_sensorid"
 diff --git a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
-index a418271..dfed783 100644
+index a418271..7cfa4be 100644
 --- a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 +++ b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 @@ -153,6 +153,8 @@ bool m_getSensorGyroSupport(int cameraId)
@@ -310,7 +334,7 @@ index a418271..dfed783 100644
  #else
      case SENSOR_NAME_OV12A10:
          sensorInfo = new ExynosCameraSensor12A10(sensorId);
-@@ -605,14 +617,97 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
+@@ -605,14 +617,100 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
      setUltraWideLensInfo(this);
  };
  
@@ -330,9 +354,9 @@ index a418271..dfed783 100644
  ExynosCameraSensorSR846::ExynosCameraSensorSR846(int sensorId) : ExynosCameraSensor4HABase(sensorId)
  {
      setUltraWideLensInfo(this);
-+    sensitivityRange[MAX] = 3200;
++    sensitivityRange[MAX] = 1600;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
 +    maxAnalogSensitivity = 800;
 +    rawOutputList = A12S_SR846_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_SR846_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
@@ -375,33 +399,36 @@ index a418271..dfed783 100644
 +ExynosCameraSensorGC5035::ExynosCameraSensorGC5035(int sensorId) : ExynosCameraSensorGC5035Base(sensorId)
 +{
 +    setUltraWideLensInfo(this);
++    aperture = 2.2f;
++    fNumber = 2.2f;
 +    focalLength = 1.67f;
-+    focalLengthIn35mmLength = 20;
++    focalLengthIn35mmLength = 13;
 +    sensitivityRange[MIN] = 50;
-+    sensitivityRange[MAX] = 3200;
++    sensitivityRange[MAX] = 1600;
++    maxAnalogSensitivity = 800;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
 +    rawOutputList = A12S_GC5035_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GC5035_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
 +    supportedCapabilities |= (CAPABILITIES_RAW | CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
 +    sensorPhysicalSize[WIDTH] = 2.885f;
 +    sensorPhysicalSize[HEIGHT] = 2.164f;
-+    horizontalViewAngle[SIZE_RATIO_16_9] = 82.0f;
-+    horizontalViewAngle[SIZE_RATIO_4_3] = 82.0f;
-+    horizontalViewAngle[SIZE_RATIO_1_1] = 66.0f;
-+    horizontalViewAngle[SIZE_RATIO_3_2] = 82.0f;
-+    horizontalViewAngle[SIZE_RATIO_5_4] = 75.0f;
-+    horizontalViewAngle[SIZE_RATIO_5_3] = 79.0f;
-+    horizontalViewAngle[SIZE_RATIO_11_9] = 78.0f;
-+    verticalViewAngle = 61.0f;
++    horizontalViewAngle[SIZE_RATIO_16_9] = 104.0f;
++    horizontalViewAngle[SIZE_RATIO_4_3] = 104.0f;
++    horizontalViewAngle[SIZE_RATIO_1_1] = 85.0f;
++    horizontalViewAngle[SIZE_RATIO_3_2] = 104.0f;
++    horizontalViewAngle[SIZE_RATIO_5_4] = 96.0f;
++    horizontalViewAngle[SIZE_RATIO_5_3] = 100.0f;
++    horizontalViewAngle[SIZE_RATIO_11_9] = 99.0f;
++    verticalViewAngle = 85.0f;
  };
  
  ExynosCameraSensorGM2::ExynosCameraSensorGM2(int sensorId) : ExynosCameraSensorGM2Base(sensorId)
  {
 -    /* Use ExynosCameraSensorGM2Base Constructor */
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
 +    rawOutputList = A12S_GM2_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GM2_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
@@ -409,12 +436,18 @@ index a418271..dfed783 100644
  };
  
  ExynosCameraSensorHI1336::ExynosCameraSensorHI1336(int sensorId) : ExynosCameraSensorHI1336Base(sensorId)
-@@ -629,6 +724,12 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
+@@ -629,6 +727,18 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
      flashAvailable = ANDROID_FLASH_INFO_AVAILABLE_FALSE;
      aeModes = AVAILABLE_AE_MODES_NOFLASH;
      aeModesLength = ARRAY_LENGTH(AVAILABLE_AE_MODES_NOFLASH);
++    aperture = 2.4f;
++    fNumber = 2.4f;
++    focalLength = 1.77f;
++    sensitivityRange[MIN] = 50;
++    sensitivityRange[MAX] = 1600;
++    maxAnalogSensitivity = 400;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 7;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
 +    rawOutputList = A12S_GC02M1_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GC02M1_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
