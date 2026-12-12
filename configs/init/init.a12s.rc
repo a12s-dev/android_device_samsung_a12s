@@ -4,6 +4,8 @@
 
 on boot
     # Fingerprint device permissions and biometrics data directory
+    chmod 0660 /dev/esfp0
+    chown system system /dev/esfp0
     chmod 0660 /dev/goodix_fp
     chown system system /dev/goodix_fp
     chown system radio /sys/class/fingerprint/fingerprint/position
@@ -24,6 +26,9 @@ on boot
     chown cameraserver cameraserver /sys/class/camera/rear/rear4_sensorid
     chown system radio /sys/class/camera/rear/rear4_moduleid
 
+    # Multi-level torch sysfs permissions
+    chmod 0660 /sys/class/camera/flash/rear_torch_flash
+
     # Fast Mali-G52 DVFS ramp and keep GPU awake between animation frames
     write /sys/devices/platform/11500000.mali/highspeed_clock 754000
     write /sys/devices/platform/11500000.mali/highspeed_load 55
@@ -42,6 +47,9 @@ on boot
     setprop sys.config.amp_to_app_switch 6000
 
 on property:sys.boot_completed=1
+    write /dev/cpuset/top-app/cpus 0-7
+    write /dev/cpuset/foreground/cpus 0-6
+    write /dev/cpuset/system-background/cpus 0-3
     write /dev/cpuset/background/cpus 0-2
     write /proc/sys/vm/min_free_order_shift 4
     write /sys/module/zram/parameters/zram_balance_ratio 40
@@ -59,3 +67,6 @@ on property:sys.boot_completed=1
     write /sys/block/mmcblk0/queue/read_ahead_kb 512
     write /proc/sys/vm/page-cluster 0
     write /proc/sys/vm/swappiness 100
+    write /proc/sys/vm/dirty_ratio 15
+    write /proc/sys/vm/dirty_background_ratio 5
+    write /proc/sys/vm/vfs_cache_pressure 80
