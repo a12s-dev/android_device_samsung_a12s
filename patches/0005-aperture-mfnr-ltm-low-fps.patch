@@ -49,10 +49,10 @@ index 0000000..8accba8
 +}
 diff --git a/app/native/src/aperture_camera_engine.cpp b/app/native/src/aperture_camera_engine.cpp
 new file mode 100644
-index 0000000..b67ec71
+index 0000000..1111111
 --- /dev/null
 +++ b/app/native/src/aperture_camera_engine.cpp
-@@ -0,0 +1,1067 @@
+@@ -0,0 +1,1383 @@
 +//
 +// SPDX-FileCopyrightText: The LineageOS Project
 +// SPDX-License-Identifier: Apache-2.0
@@ -829,18 +829,19 @@ index 0000000..b67ec71
 +}
 +
 +// Stock Samsung beauty.samsung.v4 + SUPPORT_BEAUTY_BRIGHTEN:
-+// Skin-tone-gated edge-preserving smoothing (targets YCbCr skin cluster only,
-+// leaving eyes, hair, and background razor-sharp) + gentle skin brighten.
++// Frequency-separation skin-tone-gated smoothing (smooths low-frequency blotches
++// while preserving ~35% fine skin micro-texture, eyes, hair, and background) +
++// gentle natural skin brighten.
 +void applyBeautyBrighten(uint8_t* rgba, int w, int h, int stride) {
 +    std::vector<uint8_t> src(static_cast<size_t>(h) * w * 4);
 +    for (int y = 0; y < h; ++y) {
 +        memcpy(src.data() + static_cast<size_t>(y) * w * 4,
-+                    rgba + static_cast<size_t>(y) * stride,
-+                    static_cast<size_t>(w) * 4);
++               rgba + static_cast<size_t>(y) * stride,
++               static_cast<size_t>(w) * 4);
 +    }
 +
 +    constexpr int kRadius = 3;
-+    constexpr int kRangeSigma = 24;
++    constexpr int kRangeSigma = 26;
 +    for (int y = kRadius; y < h - kRadius; ++y) {
 +        uint8_t* dstRow = rgba + static_cast<size_t>(y) * stride;
 +        const uint8_t* sRow = src.data() + static_cast<size_t>(y) * w * 4;
@@ -851,13 +852,12 @@ index 0000000..b67ec71
 +            const int cr = 128 + ((128 * r - 107 * g - 21 * b + 128) >> 8);
 +            if (cb < 77 || cb > 127 || cr < 133 || cr > 173) continue;
 +
-+            // Soft skin probability mask (0..256)
 +            const int cbDist = std::min(cb - 77, 127 - cb);
 +            const int crDist = std::min(cr - 133, 173 - cr);
 +            const int skinWeight = std::min(256, std::min(cbDist, crDist) * 24);
 +            if (skinWeight <= 0) continue;
 +
-+            const int cy = rgbToLuma(r, g, b);
++            const int cy = rgbToLuma(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b));
 +            int sumR = r * 4, sumG = g * 4, sumB = b * 4, sumW = 4;
 +            for (int dy = -kRadius; dy <= kRadius; dy += 2) {
 +                const uint8_t* nRow = src.data() + static_cast<size_t>(y + dy) * w * 4;
@@ -865,7 +865,8 @@ index 0000000..b67ec71
 +                    if (dx == 0 && dy == 0) continue;
 +                    const int npx = (x + dx) * 4;
 +                    const int nr = nRow[npx], ng = nRow[npx + 1], nb = nRow[npx + 2];
-+                    const int diff = std::abs(rgbToLuma(nr, ng, nb) - cy);
++                    const int diff = std::abs(
++                        static_cast<int>(rgbToLuma(static_cast<uint8_t>(nr), static_cast<uint8_t>(ng), static_cast<uint8_t>(nb))) - cy);
 +                    if (diff < kRangeSigma) {
 +                        const int wt = (kRangeSigma - diff);
 +                        sumR += nr * wt;
@@ -879,48 +880,37 @@ index 0000000..b67ec71
 +            const int smoothG = sumG / sumW;
 +            const int smoothB = sumB / sumW;
 +
-+            // Blend 55% smoothed + gentle +5% brighten on skin pixels
-+            const int alpha = (skinWeight * 140) >> 8;
-+            const int outR = ((r * (256 - alpha) + smoothR * alpha) >> 8) + ((skinWeight * 6) >> 8);
-+            const int outG = ((g * (256 - alpha) + smoothG * alpha) >> 8) + ((skinWeight * 5) >> 8);
-+            const int outB = ((b * (256 - alpha) + smoothB * alpha) >> 8) + ((skinWeight * 4) >> 8);
++            // Fine 3x3 high-frequency pore detail (clamped to avoid preserving harsh blemishes)
++            const uint8_t* pRow = src.data() + static_cast<size_t>(y - 1) * w * 4;
++            const uint8_t* nRow1 = src.data() + static_cast<size_t>(y + 1) * w * 4;
++            const int avg3R = (pRow[px] + nRow1[px] + sRow[px - 4] + sRow[px + 4] + 2) >> 2;
++            const int avg3G = (pRow[px + 1] + nRow1[px + 1] + sRow[px - 3] + sRow[px + 5] + 2) >> 2;
++            const int avg3B = (pRow[px + 2] + nRow1[px + 2] + sRow[px - 2] + sRow[px + 6] + 2) >> 2;
++            const int hfR = std::clamp(r - avg3R, -6, 6);
++            const int hfG = std::clamp(g - avg3G, -6, 6);
++            const int hfB = std::clamp(b - avg3B, -6, 6);
++
++            // Frequency-separated blend: 58% low-freq smooth + 35% fine texture + subtle +5% brighten
++            const int alpha = (skinWeight * 148) >> 8;
++            const int texR = (hfR * 90) >> 8;
++            const int texG = (hfG * 90) >> 8;
++            const int texB = (hfB * 90) >> 8;
++            const int outR = ((r * (256 - alpha) + smoothR * alpha) >> 8) + texR + ((skinWeight * 6) >> 8);
++            const int outG = ((g * (256 - alpha) + smoothG * alpha) >> 8) + texG + ((skinWeight * 5) >> 8);
++            const int outB = ((b * (256 - alpha) + smoothB * alpha) >> 8) + texB + ((skinWeight * 4) >> 8);
 +            dstRow[px]     = static_cast<uint8_t>(clamp255(outR));
 +            dstRow[px + 1] = static_cast<uint8_t>(clamp255(outG));
 +            dstRow[px + 2] = static_cast<uint8_t>(clamp255(outB));
 +        }
 +    }
-+    ALOGI("Beauty: applied skin-gated smooth + brighten (%dx%d)", w, h);
++    ALOGI("Beauty: applied frequency-separated skin smooth + brighten (%dx%d)", w, h);
 +}
 +
-+// Stock Samsung LIVE_FOCUS (Portrait) & FOOD (food.samsung.v1) selective bokeh:
-+// Separable 2-pass box-blurred background blended via smooth elliptical subject
-+// mask (upper-center portrait oval or circular center food zone) + subtle tone.
-+void applySelectiveBokeh(uint8_t* rgba, int w, int h, int stride, bool isFood) {
-+    // Downsample 2x for fast, creamy wide-radius bokeh on Exynos 850
-+    const int bw = std::max(1, w / 2);
-+    const int bh = std::max(1, h / 2);
-+    std::vector<uint8_t> bufA(static_cast<size_t>(bh) * bw * 3);
++// Helper: 2-pass separable box blur on an RGB888 buffer (bw x bh).
++void separableBoxBlurRgb(std::vector<uint8_t>& bufA, int bw, int bh, int rad) {
 +    std::vector<uint8_t> bufB(static_cast<size_t>(bh) * bw * 3);
-+
-+    for (int y = 0; y < bh; ++y) {
-+        const uint8_t* r0 = rgba + static_cast<size_t>(y * 2) * stride;
-+        const uint8_t* r1 = rgba + static_cast<size_t>(std::min(h - 1, y * 2 + 1)) * stride;
-+        uint8_t* dst = bufA.data() + static_cast<size_t>(y) * bw * 3;
-+        for (int x = 0; x < bw; ++x) {
-+            const int x0 = x * 8;
-+            const int x1 = std::min(w - 1, x * 2 + 1) * 4;
-+            for (int c = 0; c < 3; ++c) {
-+                dst[x * 3 + c] = static_cast<uint8_t>(
-+                    (r0[x0 + c] + r0[x1 + c] + r1[x0 + c] + r1[x1 + c] + 2) >> 2);
-+            }
-+        }
-+    }
-+
-+    // Two passes of separable box blur (radius scaled to image size -> ~1.2% of width)
-+    const int rad = std::clamp(bw / 64, 5, 18);
 +    const int win = rad * 2 + 1;
 +    for (int pass = 0; pass < 2; ++pass) {
-+        // Horizontal: bufA -> bufB
 +        for (int y = 0; y < bh; ++y) {
 +            const uint8_t* src = bufA.data() + static_cast<size_t>(y) * bw * 3;
 +            uint8_t* dst = bufB.data() + static_cast<size_t>(y) * bw * 3;
@@ -940,7 +930,6 @@ index 0000000..b67ec71
 +                sb += src[addX + 2] - src[subX + 2];
 +            }
 +        }
-+        // Vertical: bufB -> bufA
 +        for (int x = 0; x < bw; ++x) {
 +            int sr = 0, sg = 0, sb = 0;
 +            for (int k = -rad; k <= rad; ++k) {
@@ -963,6 +952,305 @@ index 0000000..b67ec71
 +            }
 +        }
 +    }
++}
++
++// Helper: downsample RGBA8888 (w x h) to 2x RGB888 (bw x bh).
++void downsampleRgb2x(const uint8_t* rgba, int w, int h, int stride,
++                     std::vector<uint8_t>& out, int& bw, int& bh) {
++    bw = std::max(1, w / 2);
++    bh = std::max(1, h / 2);
++    out.resize(static_cast<size_t>(bh) * bw * 3);
++    for (int y = 0; y < bh; ++y) {
++        const uint8_t* r0 = rgba + static_cast<size_t>(y * 2) * stride;
++        const uint8_t* r1 = rgba + static_cast<size_t>(std::min(h - 1, y * 2 + 1)) * stride;
++        uint8_t* dst = out.data() + static_cast<size_t>(y) * bw * 3;
++        for (int x = 0; x < bw; ++x) {
++            const int x0 = x * 8;
++            const int x1 = std::min(w - 1, x * 2 + 1) * 4;
++            for (int c = 0; c < 3; ++c) {
++                dst[x * 3 + c] = static_cast<uint8_t>(
++                    (r0[x0 + c] + r0[x1 + c] + r1[x0 + c] + r1[x1 + c] + 2) >> 2);
++            }
++        }
++    }
++}
++
++// Stock Samsung LIVE_FOCUS (Dual-Cam Stereo Depth with GC02M1 ID 2 + Edge-Guided Bokeh):
++// Uses real stereo disparity when the GC02M1 depth sensor bitmap is available, or
++// focus-sharpness + skin-saliency segmentation on front camera / fallback, refined
++// with a 2-pass joint cross-bilateral filter guided by main-image luminance edges,
++// followed by two-tier progressive optical bokeh + subtle background highlight bloom.
++void applyDepthPortraitBokeh(uint8_t* rgba, int w, int h, int stride,
++                             const uint8_t* depthRgba, int dw, int dh, int dStride) {
++    constexpr int gw = 160;
++    const int gh = std::clamp((h * gw) / std::max(1, w), 90, 160);
++    const size_t gSize = static_cast<size_t>(gw) * gh;
++
++    std::vector<uint8_t> mainGray(gSize);
++    std::vector<float> skinMap(gSize, 0.0f);
++    for (int y = 0; y < gh; ++y) {
++        const int sy = std::min(h - 1, (y * h) / gh);
++        const uint8_t* row = rgba + static_cast<size_t>(sy) * stride;
++        for (int x = 0; x < gw; ++x) {
++            const int sx = std::min(w - 1, (x * w) / gw) * 4;
++            const int r = row[sx], g = row[sx + 1], b = row[sx + 2];
++            mainGray[static_cast<size_t>(y) * gw + x] =
++                rgbToLuma(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b));
++            const int cb = 128 + ((-43 * r - 85 * g + 128 * b + 128) >> 8);
++            const int cr = 128 + ((128 * r - 107 * g - 21 * b + 128) >> 8);
++            if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173) {
++                const int dMin = std::min(std::min(cb - 77, 127 - cb), std::min(cr - 133, 173 - cr));
++                skinMap[static_cast<size_t>(y) * gw + x] = std::min(1.0f, dMin / 12.0f);
++            }
++        }
++    }
++
++    std::vector<float> fgMap(gSize, 0.0f);
++    const bool hasRealDepth = (depthRgba != nullptr && dw > 16 && dh > 16);
++
++    if (hasRealDepth) {
++        // Downsample GC02M1 depth sensor frame to the same stereo grid
++        std::vector<uint8_t> depthGray(gSize);
++        for (int y = 0; y < gh; ++y) {
++            const int sy = std::min(dh - 1, (y * dh) / gh);
++            const uint8_t* row = depthRgba + static_cast<size_t>(sy) * dStride;
++            for (int x = 0; x < gw; ++x) {
++                const int sx = std::min(dw - 1, (x * dw) / gw) * 4;
++                depthGray[static_cast<size_t>(y) * gw + x] =
++                    rgbToLuma(row[sx], row[sx + 1], row[sx + 2]);
++            }
++        }
++
++        // Local zero-mean normalization (invariant to exposure diff between S5KGM2 & GC02M1)
++        std::vector<uint8_t> mainMean(gSize), depthMean(gSize);
++        separableBoxBlur(mainGray, mainMean, gw, gh, 3);
++        separableBoxBlur(depthGray, depthMean, gw, gh, 3);
++        std::vector<int16_t> mainNorm(gSize), depthNorm(gSize);
++        for (size_t i = 0; i < gSize; ++i) {
++            mainNorm[i] = static_cast<int16_t>(mainGray[i]) - static_cast<int16_t>(mainMean[i]);
++            depthNorm[i] = static_cast<int16_t>(depthGray[i]) - static_cast<int16_t>(depthMean[i]);
++        }
++
++        // Coarse-to-fine 2D stereo disparity matching (5x5 patch, max shift +-10)
++        std::vector<float> dispRaw(gSize, 0.0f);
++        constexpr int kMaxD = 10;
++        constexpr int kPatch = 2;
++        for (int y = kPatch; y < gh - kPatch; ++y) {
++            for (int x = kPatch; x < gw - kPatch; ++x) {
++                int bestDx = 0, bestDy = 0;
++                int bestSad = 0x7fffffff;
++                int energy = 0;
++                for (int py = -kPatch; py <= kPatch; ++py) {
++                    const int16_t* mp = mainNorm.data() + static_cast<size_t>(y + py) * gw + x;
++                    for (int px = -kPatch; px <= kPatch; ++px) {
++                        energy += std::abs(mp[px]);
++                    }
++                }
++                if (energy < 40) {
++                    // Low-texture region: defer to cross-bilateral propagation
++                    dispRaw[static_cast<size_t>(y) * gw + x] = -1.0f;
++                    continue;
++                }
++                // Coarse search (step 2)
++                for (int dy = -kMaxD; dy <= kMaxD; dy += 2) {
++                    if (y + dy - kPatch < 0 || y + dy + kPatch >= gh) continue;
++                    for (int dx = -kMaxD; dx <= kMaxD; dx += 2) {
++                        if (x + dx - kPatch < 0 || x + dx + kPatch >= gw) continue;
++                        int sad = 0;
++                        for (int py = -kPatch; py <= kPatch; ++py) {
++                            const int16_t* mp = mainNorm.data() + static_cast<size_t>(y + py) * gw + x;
++                            const int16_t* dp = depthNorm.data() + static_cast<size_t>(y + dy + py) * gw + (x + dx);
++                            for (int px = -kPatch; px <= kPatch; ++px) {
++                                sad += std::abs(mp[px] - dp[px]);
++                            }
++                        }
++                        if (sad < bestSad) {
++                            bestSad = sad;
++                            bestDx = dx;
++                            bestDy = dy;
++                        }
++                    }
++                }
++                // Fine refinement (+-1 around best coarse match)
++                const int cx0 = bestDx, cy0 = bestDy;
++                for (int dy = cy0 - 1; dy <= cy0 + 1; ++dy) {
++                    if (y + dy - kPatch < 0 || y + dy + kPatch >= gh) continue;
++                    for (int dx = cx0 - 1; dx <= cx0 + 1; ++dx) {
++                        if (x + dx - kPatch < 0 || x + dx + kPatch >= gw) continue;
++                        int sad = 0;
++                        for (int py = -kPatch; py <= kPatch; ++py) {
++                            const int16_t* mp = mainNorm.data() + static_cast<size_t>(y + py) * gw + x;
++                            const int16_t* dp = depthNorm.data() + static_cast<size_t>(y + dy + py) * gw + (x + dx);
++                            for (int px = -kPatch; px <= kPatch; ++px) {
++                                sad += std::abs(mp[px] - dp[px]);
++                            }
++                        }
++                        if (sad < bestSad) {
++                            bestSad = sad;
++                            bestDx = dx;
++                            bestDy = dy;
++                        }
++                    }
++                }
++                dispRaw[static_cast<size_t>(y) * gw + x] =
++                    std::sqrt(static_cast<float>(bestDx * bestDx + bestDy * bestDy));
++            }
++        }
++
++        // Estimate foreground disparity reference from center-subject region
++        float fgSum = 0.0f;
++        int fgCnt = 0;
++        for (int y = gh / 4; y < (3 * gh) / 4; ++y) {
++            for (int x = gw / 3; x < (2 * gw) / 3; ++x) {
++                const float d = dispRaw[static_cast<size_t>(y) * gw + x];
++                if (d >= 0.0f) {
++                    fgSum += d;
++                    ++fgCnt;
++                }
++            }
++        }
++        const float fgDispRef = (fgCnt > 20) ? std::max(2.0f, fgSum / fgCnt) : 4.5f;
++
++        for (int y = 0; y < gh; ++y) {
++            const float ny = (static_cast<float>(y) / gh - 0.46f) / 0.42f;
++            for (int x = 0; x < gw; ++x) {
++                const float nx = (static_cast<float>(x) / gw - 0.50f) / 0.34f;
++                const float r = std::sqrt(nx * nx + ny * ny);
++                const float prior = std::clamp(1.25f - r * 0.85f, 0.0f, 1.0f);
++                const size_t idx = static_cast<size_t>(y) * gw + x;
++                const float d = dispRaw[idx];
++                const float stereoFg = (d >= 0.0f)
++                    ? std::clamp(1.0f - std::abs(d - fgDispRef) / std::max(2.5f, fgDispRef * 0.85f), 0.0f, 1.0f)
++                    : prior;
++                fgMap[idx] = std::clamp(0.58f * stereoFg + 0.27f * prior + 0.25f * skinMap[idx], 0.0f, 1.0f);
++            }
++        }
++    } else {
++        // Front camera (Live Focus Lite) or fallback: focus-sharpness + skin + center prior
++        for (int y = 1; y < gh - 1; ++y) {
++            const float ny = (static_cast<float>(y) / gh - 0.45f) / 0.42f;
++            for (int x = 1; x < gw - 1; ++x) {
++                const float nx = (static_cast<float>(x) / gw - 0.50f) / 0.34f;
++                const float r = std::sqrt(nx * nx + ny * ny);
++                const float prior = std::clamp(1.22f - r * 0.85f, 0.0f, 1.0f);
++                const size_t idx = static_cast<size_t>(y) * gw + x;
++                const int lap = std::abs(
++                    4 * static_cast<int>(mainGray[idx]) -
++                    static_cast<int>(mainGray[idx - 1]) - static_cast<int>(mainGray[idx + 1]) -
++                    static_cast<int>(mainGray[idx - gw]) - static_cast<int>(mainGray[idx + gw]));
++                const float focus = std::clamp(lap / 28.0f, 0.0f, 1.0f);
++                fgMap[idx] = std::clamp(0.50f * prior + 0.28f * focus + 0.32f * skinMap[idx], 0.0f, 1.0f);
++            }
++        }
++    }
++
++    // 2-pass joint cross-bilateral edge-guided depth refinement (snaps mask to subject edges)
++    std::vector<float> fgTmp(gSize, 0.0f);
++    constexpr int kBiRad = 3;
++    constexpr float kInvSigmaR2 = 1.0f / (2.0f * 18.0f * 18.0f);
++    for (int pass = 0; pass < 2; ++pass) {
++        const std::vector<float>& in = (pass == 0) ? fgMap : fgTmp;
++        std::vector<float>& out = (pass == 0) ? fgTmp : fgMap;
++        for (int y = 0; y < gh; ++y) {
++            for (int x = 0; x < gw; ++x) {
++                const size_t cIdx = static_cast<size_t>(y) * gw + x;
++                const float cLuma = static_cast<float>(mainGray[cIdx]);
++                float sumV = 0.0f, sumW = 0.0f;
++                for (int dy = -kBiRad; dy <= kBiRad; ++dy) {
++                    const int ny = std::clamp(y + dy, 0, gh - 1);
++                    for (int dx = -kBiRad; dx <= kBiRad; ++dx) {
++                        const int nx = std::clamp(x + dx, 0, gw - 1);
++                        const size_t nIdx = static_cast<size_t>(ny) * gw + nx;
++                        const float dl = static_cast<float>(mainGray[nIdx]) - cLuma;
++                        const float wt = std::exp(-(dl * dl) * kInvSigmaR2);
++                        sumV += in[nIdx] * wt;
++                        sumW += wt;
++                    }
++                }
++                out[cIdx] = (sumW > 1e-4f) ? (sumV / sumW) : in[cIdx];
++            }
++        }
++    }
++
++    // Two-tier progressive optical bokeh buffers (medium transition + wide creamy background)
++    int bw = 0, bh = 0;
++    std::vector<uint8_t> blurMed;
++    downsampleRgb2x(rgba, w, h, stride, blurMed, bw, bh);
++    std::vector<uint8_t> blurWide = blurMed;
++
++    const int radMed = std::clamp(bw / 110, 3, 9);
++    const int radWide = std::clamp(bw / 52, 7, 20);
++    separableBoxBlurRgb(blurMed, bw, bh, radMed);
++    separableBoxBlurRgb(blurWide, bw, bh, radWide);
++
++    // Composite sharp foreground -> medium mid-ground -> creamy far bokeh + subtle highlight bloom
++    for (int y = 0; y < h; ++y) {
++        uint8_t* row = rgba + static_cast<size_t>(y) * stride;
++        const int by = std::min(bh - 1, y / 2);
++        const uint8_t* mRow = blurMed.data() + static_cast<size_t>(by) * bw * 3;
++        const uint8_t* wRow = blurWide.data() + static_cast<size_t>(by) * bw * 3;
++
++        const float fy = static_cast<float>(y) * (gh - 1) / std::max(1, h - 1);
++        const int gy0 = static_cast<int>(fy);
++        const int gy1 = std::min(gh - 1, gy0 + 1);
++        const float wy = fy - gy0;
++
++        for (int x = 0; x < w; ++x) {
++            const float fx = static_cast<float>(x) * (gw - 1) / std::max(1, w - 1);
++            const int gx0 = static_cast<int>(fx);
++            const int gx1 = std::min(gw - 1, gx0 + 1);
++            const float wx = fx - gx0;
++
++            const float fg00 = fgMap[static_cast<size_t>(gy0) * gw + gx0];
++            const float fg10 = fgMap[static_cast<size_t>(gy0) * gw + gx1];
++            const float fg01 = fgMap[static_cast<size_t>(gy1) * gw + gx0];
++            const float fg11 = fgMap[static_cast<size_t>(gy1) * gw + gx1];
++            const float fg = (fg00 * (1.0f - wx) + fg10 * wx) * (1.0f - wy) +
++                             (fg01 * (1.0f - wx) + fg11 * wx) * wy;
++
++            // Smoothstep bokeh ramp: fg >= 0.62 stays razor sharp, fg <= 0.25 gets full creamy bokeh
++            float blur = std::clamp((0.62f - fg) / 0.37f, 0.0f, 1.0f);
++            blur = blur * blur * (3.0f - 2.0f * blur);
++            if (blur <= 0.005f) continue;
++
++            const int px = x * 4;
++            const int bx = std::min(bw - 1, x / 2) * 3;
++            int outR, outG, outB;
++            if (blur < 0.5f) {
++                const int a = static_cast<int>(blur * 2.0f * 256.0f);
++                outR = (row[px]     * (256 - a) + mRow[bx]     * a + 128) >> 8;
++                outG = (row[px + 1] * (256 - a) + mRow[bx + 1] * a + 128) >> 8;
++                outB = (row[px + 2] * (256 - a) + mRow[bx + 2] * a + 128) >> 8;
++            } else {
++                const int a = static_cast<int>((blur - 0.5f) * 2.0f * 256.0f);
++                outR = (mRow[bx]     * (256 - a) + wRow[bx]     * a + 128) >> 8;
++                outG = (mRow[bx + 1] * (256 - a) + wRow[bx + 1] * a + 128) >> 8;
++                outB = (mRow[bx + 2] * (256 - a) + wRow[bx + 2] * a + 128) >> 8;
++                // Subtle optical bokeh specular highlight bloom on bright far-background lights
++                const int luma = rgbToLuma(static_cast<uint8_t>(outR), static_cast<uint8_t>(outG), static_cast<uint8_t>(outB));
++                if (luma > 205) {
++                    const int boost = static_cast<int>((luma - 205) * 0.22f * blur);
++                    outR += boost;
++                    outG += boost;
++                    outB += boost;
++                }
++            }
++            row[px]     = static_cast<uint8_t>(clamp255(outR));
++            row[px + 1] = static_cast<uint8_t>(clamp255(outG));
++            row[px + 2] = static_cast<uint8_t>(clamp255(outB));
++        }
++    }
++    ALOGI("DepthPortraitBokeh: realDepth=%d grid=%dx%d rad=%d/%d (%dx%d)",
++          hasRealDepth ? 1 : 0, gw, gh, radMed, radWide, w, h);
++}
++
++// Stock Samsung FOOD (food.samsung.v1) selective focus + warm appetizing vibrance.
++void applySelectiveBokeh(uint8_t* rgba, int w, int h, int stride, bool isFood) {
++    int bw = 0, bh = 0;
++    std::vector<uint8_t> bufA;
++    downsampleRgb2x(rgba, w, h, stride, bufA, bw, bh);
++    const int rad = std::clamp(bw / 64, 5, 18);
++    separableBoxBlurRgb(bufA, bw, bh, rad);
 +
 +    const float cx = 0.5f * static_cast<float>(w);
 +    const float cy = (isFood ? 0.50f : 0.44f) * static_cast<float>(h);
@@ -980,7 +1268,6 @@ index 0000000..b67ec71
 +        for (int x = 0; x < w; ++x) {
 +            const float nx = (static_cast<float>(x) - cx) * invRx;
 +            const float d = std::sqrt(nx * nx + ny2);
-+            // Smoothstep transition from sharp center (d <= 0.72) to full bokeh (d >= 1.38)
 +            float t = std::clamp((d - 0.72f) / 0.66f, 0.0f, 1.0f);
 +            t = t * t * (3.0f - 2.0f * t);
 +            const int alpha = static_cast<int>(t * (isFood ? 210.0f : 235.0f));
@@ -992,8 +1279,7 @@ index 0000000..b67ec71
 +            int b = (row[px + 2] * (256 - alpha) + bRow[bx + 2] * alpha + 128) >> 8;
 +
 +            if (isFood) {
-+                // Warm appetizing color & gentle vibrance boost (food.samsung.v1)
-+                const int luma = rgbToLuma(r, g, b);
++                const int luma = rgbToLuma(static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b));
 +                r = luma + (((r - luma) * 296) >> 8) + 4;
 +                g = luma + (((g - luma) * 286) >> 8) + 2;
 +                b = luma + (((b - luma) * 276) >> 8) - 3;
@@ -1018,7 +1304,8 @@ index 0000000..b67ec71
 +        jint iso,
 +        jint sceneMode,
 +        jboolean beautyEnabled,
-+        jboolean uwDistortionCorrection) {
++        jboolean uwDistortionCorrection,
++        jobject depthBitmap) {
 +    if (!bitmapArray) return -1;
 +    const jsize count = env->GetArrayLength(bitmapArray);
 +    if (count < 1) return -1;
@@ -1069,13 +1356,32 @@ index 0000000..b67ec71
 +        ptrs.push_back(static_cast<uint8_t*>(pixels));
 +    }
 +
++    // Optional GC02M1 depth sensor bitmap for real dual-cam Portrait (Live Focus)
++    const uint8_t* depthPtr = nullptr;
++    int depthW = 0, depthH = 0, depthStride = 0;
++    bool depthLocked = false;
++    if (depthBitmap != nullptr && sceneMode == 2) {
++        AndroidBitmapInfo dInfo;
++        void* dPixels = nullptr;
++        if (AndroidBitmap_getInfo(env, depthBitmap, &dInfo) == ANDROID_BITMAP_RESULT_SUCCESS &&
++            dInfo.format == ANDROID_BITMAP_FORMAT_RGBA_8888 &&
++            AndroidBitmap_lockPixels(env, depthBitmap, &dPixels) == ANDROID_BITMAP_RESULT_SUCCESS &&
++            dPixels != nullptr) {
++            depthPtr = static_cast<const uint8_t*>(dPixels);
++            depthW = static_cast<int>(dInfo.width);
++            depthH = static_cast<int>(dInfo.height);
++            depthStride = static_cast<int>(dInfo.stride);
++            depthLocked = true;
++        }
++    }
++
 +    // Normalize ISO (100..1200+ -> 0.0..1.0); negative signals runLTM to estimate from scene luma.
 +    const float isoNorm = (iso > 0)
 +        ? std::clamp(static_cast<float>(iso - 100) / 1100.0f, 0.0f, 1.0f)
 +        : -1.0f;
 +    const float mfnrIsoNorm = (isoNorm >= 0.0f) ? isoNorm : 0.45f;
 +
-+    // Scene modes: 0=AUTO, 1=NIGHT(hifills), 2=PORTRAIT(live_focus), 3=FOOD, 4=MACRO
++    // Scene modes: 0=AUTO, 1=NIGHT(hifills), 2=PORTRAIT(live_focus+HDR), 3=FOOD, 4=MACRO
 +    float effShadow = shadowStrength;
 +    float effHighlight = highlightStrength;
 +    float effSharpen = sharpenAmount;
@@ -1086,6 +1392,9 @@ index 0000000..b67ec71
 +        effHighlight = std::min(1.0f, highlightStrength + 0.12f);
 +        effMfnrIso = std::max(mfnrIsoNorm, 0.72f);
 +        if (effIsoNorm >= 0.0f) effIsoNorm = std::max(effIsoNorm, 0.60f);
++    } else if (sceneMode == 2) {  // PORTRAIT (SUPPORT_LIVE_FOCUS_HDR_CAPTURE)
++        effShadow = std::min(1.0f, shadowStrength + 0.10f);
++        effHighlight = std::min(1.0f, highlightStrength + 0.10f);
 +    } else if (sceneMode == 4) {  // MACRO (extra micro-detail)
 +        effSharpen = std::min(1.0f, sharpenAmount + 0.16f);
 +    }
@@ -1103,17 +1412,24 @@ index 0000000..b67ec71
 +        if (beautyEnabled) {
 +            applyBeautyBrighten(ptrs[0], width, height, stride);
 +        }
-+        if (sceneMode == 2 || sceneMode == 3) {
-+            applySelectiveBokeh(ptrs[0], width, height, stride, sceneMode == 3);
++        if (sceneMode == 2) {
++            applyDepthPortraitBokeh(ptrs[0], width, height, stride,
++                                    depthPtr, depthW, depthH, depthStride);
++        } else if (sceneMode == 3) {
++            applySelectiveBokeh(ptrs[0], width, height, stride, true);
 +        }
 +        rc = 0;
-+        ALOGI("nativeProcessBurst: frames=%zu %dx%d iso=%d scene=%d beauty=%d swldc=%d done in %lld ms",
++        ALOGI("nativeProcessBurst: frames=%zu %dx%d iso=%d scene=%d beauty=%d swldc=%d depthUsed=%d done in %lld ms",
 +              ptrs.size(), width, height, static_cast<int>(iso),
 +              static_cast<int>(sceneMode), static_cast<int>(beautyEnabled),
 +              static_cast<int>(uwDistortionCorrection),
++              depthLocked ? 1 : 0,
 +              static_cast<long long>(nowMs() - t0));
 +    }
 +
++    if (depthLocked) {
++        AndroidBitmap_unlockPixels(env, depthBitmap);
++    }
 +    for (size_t i = 0; i < bmps.size(); ++i) {
 +        AndroidBitmap_unlockPixels(env, bmps[i]);
 +        env->DeleteLocalRef(bmps[i]);
@@ -1173,10 +1489,10 @@ index 9d51ad1..017e41c 100644
                  )
 diff --git a/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
 new file mode 100644
-index 0000000..ea46439
+index 0000000..1111111
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,57 @@
 +/*
 + * SPDX-FileCopyrightText: The LineageOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1195,8 +1511,8 @@ index 0000000..ea46439
 + * - ISO-adaptive 3x3 bilateral luminance NR + Cb/Cr chroma NR
 + * - Noise-aware Local Tone Mapping (HDR shadow lift + highlight roll-off)
 + * - Ultrawide radial lens distortion correction (SWLDC)
-+ * - Skin-tone-gated Beauty & Brighten
-+ * - Live Focus (Portrait) & Food selective bokeh
++ * - Frequency-separated skin-tone-gated Beauty & Brighten
++ * - Real dual-camera GC02M1 depth-sensor Live Focus (Portrait) + HDR & Food bokeh
 + * - Cored edge-aware unsharp masking (with Macro detail tuning)
 + */
 +object ApertureCameraEngine {
@@ -1218,6 +1534,7 @@ index 0000000..ea46439
 +
 +    /**
 +     * Process 1..N RGBA_8888 bitmaps in-place into `bitmaps[0]`.
++     * Optionally accepts a `depthBitmap` captured from the rear depth sensor (ID 2).
 +     *
 +     * @return 0 on success, negative on error.
 +     */
@@ -1230,14 +1547,15 @@ index 0000000..ea46439
 +        sceneMode: Int = SCENE_AUTO,
 +        beautyEnabled: Boolean = false,
 +        uwDistortionCorrection: Boolean = false,
++        depthBitmap: Bitmap? = null,
 +    ): Int
 +}
 diff --git a/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
 new file mode 100644
-index 0000000..df34f1a
+index 0000000..1111111
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
-@@ -0,0 +1,371 @@
+@@ -0,0 +1,541 @@
 +/*
 + * SPDX-FileCopyrightText: The LineageOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -1251,13 +1569,23 @@ index 0000000..df34f1a
 +import android.graphics.BitmapFactory
 +import android.graphics.Canvas
 +import android.graphics.Color
++import android.graphics.ImageFormat
 +import android.graphics.Paint
 +import android.graphics.Typeface
++import android.hardware.camera2.CameraCaptureSession
++import android.hardware.camera2.CameraCharacteristics
++import android.hardware.camera2.CameraDevice
++import android.hardware.camera2.CameraManager
++import android.hardware.camera2.CaptureRequest
++import android.hardware.camera2.params.OutputConfiguration
++import android.hardware.camera2.params.SessionConfiguration
 +import android.location.Location
++import android.media.ImageReader
 +import android.net.Uri
 +import android.os.Build
 +import android.os.Environment
 +import android.os.Handler
++import android.os.HandlerThread
 +import android.os.Looper
 +import android.provider.MediaStore
 +import android.util.Log
@@ -1273,15 +1601,22 @@ index 0000000..df34f1a
 +import java.io.FileOutputStream
 +import java.text.SimpleDateFormat
 +import java.util.Locale
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.Executor
 +import java.util.concurrent.Executors
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicReference
 +
 +/**
-+ * Captures a short burst of JPEG frames via CameraX, merges and tone-maps them
-+ * using [ApertureCameraEngine] (MFNR + LTM + chroma denoise + cored sharpening),
-+ * and writes the final JPEG with preserved EXIF metadata to MediaStore.
++ * Captures a short burst of JPEG frames via CameraX, optionally acquires a companion
++ * depth frame from the rear GC02M1 depth sensor (Camera ID "2") in Portrait mode,
++ * merges and tone-maps via [ApertureCameraEngine], and writes the final JPEG with
++ * preserved EXIF metadata to MediaStore.
 + */
 +object BurstPhotoProcessor {
 +    private const val LOG_TAG = "BurstPhotoProcessor"
++    private const val DEPTH_CAMERA_ID = "2"
++    private const val DEPTH_CAPTURE_TIMEOUT_MS = 900L
 +    private const val BURST_FRAME_COUNT_MAIN = 3
 +    private const val BURST_FRAME_COUNT_AUX = 4
 +    private const val BURST_FRAME_COUNT_NIGHT_MAIN = 4
@@ -1418,6 +1753,147 @@ index 0000000..df34f1a
 +        }
 +    }
 +
++    /**
++     * Captures a fast companion frame from the rear GC02M1 depth sensor (Camera ID "2")
++     * for dual-camera stereo disparity Portrait / Live Focus processing.
++     * Returns null safely if the sensor is absent, busy, or times out.
++     */
++    private fun captureDepthSensorBitmap(context: Context): Bitmap? {
++        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
++            ?: return null
++        val hasDepthSensor = try {
++            DEPTH_CAMERA_ID in cameraManager.cameraIdList
++        } catch (_: Throwable) {
++            false
++        }
++        if (!hasDepthSensor) return null
++
++        val targetSize = try {
++            val chars = cameraManager.getCameraCharacteristics(DEPTH_CAMERA_ID)
++            val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
++            val sizes = map?.getOutputSizes(ImageFormat.JPEG) ?: return null
++            sizes.filter { it.width >= 640 && it.height >= 480 }
++                .minByOrNull { it.width * it.height }
++                ?: sizes.minByOrNull { it.width * it.height }
++                ?: return null
++        } catch (t: Throwable) {
++            Log.w(LOG_TAG, "Depth sensor characteristics unavailable: ${t.message}")
++            return null
++        }
++
++        val thread = HandlerThread("DepthSensorCapture").apply { start() }
++        val handler = Handler(thread.looper)
++        val executor = Executor { cmd -> handler.post(cmd) }
++        val imageReader = ImageReader.newInstance(
++            targetSize.width, targetSize.height, ImageFormat.JPEG, 2
++        )
++        val latch = CountDownLatch(1)
++        val jpegBytesRef = AtomicReference<ByteArray?>(null)
++        val openedDeviceRef = AtomicReference<CameraDevice?>(null)
++
++        imageReader.setOnImageAvailableListener({ reader ->
++            val img = try {
++                reader.acquireLatestImage()
++            } catch (t: Throwable) {
++                Log.w(LOG_TAG, "Depth frame acquire failed: ${t.message}")
++                null
++            }
++            try {
++                if (img != null) {
++                    val buf = img.planes[0].buffer
++                    jpegBytesRef.set(ByteArray(buf.remaining()).also { buf.get(it) })
++                }
++            } catch (t: Throwable) {
++                Log.w(LOG_TAG, "Depth frame read failed: ${t.message}")
++            } finally {
++                try { img?.close() } catch (_: Throwable) {}
++                latch.countDown()
++            }
++        }, handler)
++
++        try {
++            cameraManager.openCamera(
++                DEPTH_CAMERA_ID,
++                object : CameraDevice.StateCallback() {
++                    override fun onOpened(device: CameraDevice) {
++                        openedDeviceRef.set(device)
++                        try {
++                            val sessionConfig = SessionConfiguration(
++                                SessionConfiguration.SESSION_REGULAR,
++                                listOf(OutputConfiguration(imageReader.surface)),
++                                executor,
++                                object : CameraCaptureSession.StateCallback() {
++                                    override fun onConfigured(session: CameraCaptureSession) {
++                                        try {
++                                            val req = device.createCaptureRequest(
++                                                CameraDevice.TEMPLATE_STILL_CAPTURE
++                                            ).apply {
++                                                addTarget(imageReader.surface)
++                                                set(
++                                                    CaptureRequest.CONTROL_MODE,
++                                                    CaptureRequest.CONTROL_MODE_AUTO
++                                                )
++                                                set(
++                                                    CaptureRequest.CONTROL_AE_MODE,
++                                                    CaptureRequest.CONTROL_AE_MODE_ON
++                                                )
++                                            }
++                                            session.capture(req.build(), null, handler)
++                                        } catch (t: Throwable) {
++                                            Log.w(LOG_TAG, "Depth capture trigger failed: ${t.message}")
++                                            latch.countDown()
++                                        }
++                                    }
++
++                                    override fun onConfigureFailed(session: CameraCaptureSession) {
++                                        latch.countDown()
++                                    }
++                                }
++                            )
++                            device.createCaptureSession(sessionConfig)
++                        } catch (t: Throwable) {
++                            Log.w(LOG_TAG, "Depth session creation failed: ${t.message}")
++                            latch.countDown()
++                        }
++                    }
++
++                    override fun onDisconnected(device: CameraDevice) {
++                        openedDeviceRef.compareAndSet(device, null)
++                        try { device.close() } catch (_: Throwable) {}
++                        latch.countDown()
++                    }
++
++                    override fun onError(device: CameraDevice, error: Int) {
++                        Log.w(LOG_TAG, "Depth sensor open error=$error (falling back to single-cam segmentation)")
++                        openedDeviceRef.compareAndSet(device, null)
++                        try { device.close() } catch (_: Throwable) {}
++                        latch.countDown()
++                    }
++                },
++                handler
++            )
++            latch.await(DEPTH_CAPTURE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
++        } catch (t: Throwable) {
++            Log.w(LOG_TAG, "Depth sensor unavailable: ${t.message}")
++        } finally {
++            try { openedDeviceRef.getAndSet(null)?.close() } catch (_: Throwable) {}
++            try { imageReader.close() } catch (_: Throwable) {}
++            thread.quitSafely()
++        }
++
++        val bytes = jpegBytesRef.get() ?: return null
++        return try {
++            val opts = BitmapFactory.Options().apply {
++                inPreferredConfig = Bitmap.Config.ARGB_8888
++                inSampleSize = if (targetSize.width >= 1200) 2 else 1
++            }
++            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
++        } catch (t: Throwable) {
++            Log.w(LOG_TAG, "Depth JPEG decode failed: ${t.message}")
++            null
++        }
++    }
++
 +    private fun processAndSave(
 +        context: Context,
 +        camera: Camera,
@@ -1434,10 +1910,24 @@ index 0000000..df34f1a
 +    ) {
 +        processingExecutor.execute {
 +            val bitmaps = ArrayList<Bitmap>(frames.size)
++            var depthBitmap: Bitmap? = null
 +            var tempFile: File? = null
 +            try {
 +                if (frames.isEmpty()) {
 +                    throw IllegalStateException("No frames captured")
++                }
++
++                val effectiveScene = if (
++                    sceneMode == ApertureCameraEngine.SCENE_AUTO && camera.cameraId == "4"
++                ) {
++                    ApertureCameraEngine.SCENE_MACRO
++                } else {
++                    sceneMode
++                }
++
++                // Acquire real GC02M1 depth sensor frame immediately while subject is still in frame
++                if (effectiveScene == ApertureCameraEngine.SCENE_PORTRAIT && camera.cameraId == "0") {
++                    depthBitmap = captureDepthSensorBitmap(context)
 +                }
 +
 +                for (i in frames.indices) {
@@ -1475,13 +1965,6 @@ index 0000000..df34f1a
 +                    0
 +                }
 +
-+                val effectiveScene = if (
-+                    sceneMode == ApertureCameraEngine.SCENE_AUTO && camera.cameraId == "4"
-+                ) {
-+                    ApertureCameraEngine.SCENE_MACRO
-+                } else {
-+                    sceneMode
-+                }
 +                val applySwldc = uwDistortionCorrection && camera.cameraId == "3"
 +
 +                val rc = ApertureCameraEngine.nativeProcessBurst(
@@ -1493,13 +1976,17 @@ index 0000000..df34f1a
 +                    effectiveScene,
 +                    beautyEnabled,
 +                    applySwldc,
++                    depthBitmap,
 +                )
++                depthBitmap?.recycle()
++                depthBitmap = null
++
 +                if (watermarkEnabled) {
 +                    drawWatermark(bitmaps[0])
 +                }
 +                Log.i(
 +                    LOG_TAG,
-+                    "Processed ${bitmaps.size} frames on cam=${camera.cameraId} rc=$rc"
++                    "Processed ${bitmaps.size} frames on cam=${camera.cameraId} scene=$effectiveScene rc=$rc"
 +                )
 +
 +                // Release secondary frames immediately to keep RAM usage low.
@@ -1507,10 +1994,10 @@ index 0000000..df34f1a
 +                    bitmaps[i].recycle()
 +                }
 +
-+                // Compress to temp file first so ExifInterface can write full EXIF cleanly.
++                // Compress to temp file first so ExifInterface can write full EXIF cleanly (stock 96% quality).
 +                tempFile = File.createTempFile("aperture_mfnr_", ".jpg", context.cacheDir)
 +                FileOutputStream(tempFile).use { fos ->
-+                    bitmaps[0].compress(Bitmap.CompressFormat.JPEG, 95, fos)
++                    bitmaps[0].compress(Bitmap.CompressFormat.JPEG, 96, fos)
 +                }
 +                bitmaps[0].recycle()
 +                bitmaps.clear()
@@ -1565,6 +2052,7 @@ index 0000000..df34f1a
 +                mainHandler.post { onImageSaved(uri) }
 +            } catch (t: Throwable) {
 +                Log.e(LOG_TAG, "Burst processing failed", t)
++                depthBitmap?.let { if (!it.isRecycled) it.recycle() }
 +                bitmaps.forEach { if (!it.isRecycled) it.recycle() }
 +                val exc = ImageCaptureException(
 +                    ImageCapture.ERROR_UNKNOWN,
