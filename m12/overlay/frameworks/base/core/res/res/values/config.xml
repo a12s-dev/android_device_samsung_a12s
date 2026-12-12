@@ -6,6 +6,6 @@
     <integer name="config_defaultPeakRefreshRate">90</integer>
 
     <!-- Galaxy M12 waterdrop notch cutout -->
-    <string translatable="false" name="config_mainBuiltInDisplayCutout">M 0,0 H -88 V 45 H 88 V 0 H 0 Z</string>
+    <string translatable="false" name="config_mainBuiltInDisplayCutout">M 0,0 H -75 V 56 H 75 V 0 H 0 Z</string>
 
 </resources>
