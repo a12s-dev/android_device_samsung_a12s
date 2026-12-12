@@ -271,30 +271,6 @@ index 6381e24..63cbec9 100644
  };
  
  }; /* namespace android */
-diff --git a/N23/hal3/exynos3830/ExynosCameraConfig.h b/N23/hal3/exynos3830/ExynosCameraConfig.h
-index b75e982..3ce86eb 100644
---- a/N23/hal3/exynos3830/ExynosCameraConfig.h
-+++ b/N23/hal3/exynos3830/ExynosCameraConfig.h
-@@ -676,8 +676,19 @@ enum CAMERA_SERV_ID {
-  * rear2 is the ultra wide (CAMERA_ID_BACK_3), rear3 the depth sensor
-  * (CAMERA_ID_BACK_2) and rear4 the macro (CAMERA_ID_BACK_4).
-  */
-+#if (BACK_2_CAMERA_SENSOR_NAME == SENSOR_NAME_GC5035)
-+/*
-+ * On Galaxy A12s (SM-A127F) and Galaxy M12 (SM-M127F/G/N), DTS maps:
-+ *   SS2 (rear2_sensorid = 214) -> GC02M1 Depth (BACK_1 / CAMERA_ID_BACK_2)
-+ *   SS3 (rear3_sensorid = 210) -> GC5035 Ultrawide (BACK_2 / CAMERA_ID_BACK_3)
-+ *   SS4 (rear4_sensorid = 214) -> GC02M1 Macro (BACK_3 / CAMERA_ID_BACK_4)
-+ */
-+#define SENSOR_NAME_PATH_BACK_1 "/sys/class/camera/rear/rear2_sensorid"
-+#define SENSOR_NAME_PATH_BACK_2 "/sys/class/camera/rear/rear3_sensorid"
-+#else
- #define SENSOR_NAME_PATH_BACK_1 "/sys/class/camera/rear/rear3_sensorid"
- #define SENSOR_NAME_PATH_BACK_2 "/sys/class/camera/rear/rear2_sensorid"
-+#endif
- #define SENSOR_NAME_PATH_BACK_3 "/sys/class/camera/rear/rear4_sensorid"
- #define SENSOR_NAME_PATH_FRONT "/sys/class/camera/front/front_sensorid"
- #define SENSOR_NAME_PATH_SECURE "/sys/class/camera/secure/secure_sensorid"
 diff --git a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 index a418271..830d0de 100644
 --- a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
@@ -418,13 +394,13 @@ index a418271..830d0de 100644
 +    setUltraWideLensInfo(this);
 +    aperture = 2.2f;
 +    fNumber = 2.2f;
-+    focalLength = 1.11f;
++    focalLength = 1.07f;
 +    focalLengthIn35mmLength = 13;
 +    sensitivityRange[MIN] = 50;
 +    sensitivityRange[MAX] = 1600;
 +    maxAnalogSensitivity = 800;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 10;
 +    rawOutputList = A12S_GC5035_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GC5035_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
@@ -445,7 +421,7 @@ index a418271..830d0de 100644
  {
 -    /* Use ExynosCameraSensorGM2Base Constructor */
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 10;
 +    rawOutputList = A12S_GM2_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GM2_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
@@ -464,7 +440,7 @@ index a418271..830d0de 100644
 +    sensitivityRange[MAX] = 1600;
 +    maxAnalogSensitivity = 400;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 10;
 +    rawOutputList = A12S_GC02M1_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GC02M1_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;

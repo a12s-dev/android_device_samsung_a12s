@@ -49,10 +49,10 @@ index 0000000..8accba8
 +}
 diff --git a/app/native/src/aperture_camera_engine.cpp b/app/native/src/aperture_camera_engine.cpp
 new file mode 100644
-index 0000000..1111111
+index 0000000..b67ec71
 --- /dev/null
 +++ b/app/native/src/aperture_camera_engine.cpp
-@@ -0,0 +1,800 @@
+@@ -0,0 +1,1067 @@
 +//
 +// SPDX-FileCopyrightText: The LineageOS Project
 +// SPDX-License-Identifier: Apache-2.0
@@ -768,6 +768,244 @@ index 0000000..1111111
 +          w, h, mean, p10, p90, isoNorm, gamma, hiRoll, coring);
 +}
 +
++
++// Stock Samsung swldc.samsung.v1-style Ultrawide barrel distortion correction.
++// Uses Brown-Conrady radial model (k1 < 0 pulls barrel edges inward) with
++// auto-zoom factor so zero black corners appear, and bilinear interpolation.
++void applyUwDistortionCorrection(uint8_t* rgba, int w, int h, int stride) {
++    const float cx = 0.5f * static_cast<float>(w - 1);
++    const float cy = 0.5f * static_cast<float>(h - 1);
++    const float invR = 1.0f / std::sqrt(cx * cx + cy * cy);
++    constexpr float k1 = -0.095f;
++    // Scale slightly (<1) so corner radius r=1 maps inside [0, w-1]x[0, h-1]
++    constexpr float zoom = 1.0f + k1;  // 0.905f
++
++    std::vector<uint8_t> src(static_cast<size_t>(h) * w * 4);
++    for (int y = 0; y < h; ++y) {
++        memcpy(src.data() + static_cast<size_t>(y) * w * 4,
++                    rgba + static_cast<size_t>(y) * stride,
++                    static_cast<size_t>(w) * 4);
++    }
++
++    for (int y = 0; y < h; ++y) {
++        uint8_t* dstRow = rgba + static_cast<size_t>(y) * stride;
++        const float dy = (static_cast<float>(y) - cy) * invR;
++        const float dy2 = dy * dy;
++        for (int x = 0; x < w; ++x) {
++            const float dx = (static_cast<float>(x) - cx) * invR;
++            const float r2 = dx * dx + dy2;
++            const float factor = (1.0f + k1 * r2) / zoom;
++            const float sx = std::clamp(cx + (static_cast<float>(x) - cx) * factor,
++                                        0.0f, static_cast<float>(w - 1));
++            const float sy = std::clamp(cy + (static_cast<float>(y) - cy) * factor,
++                                        0.0f, static_cast<float>(h - 1));
++
++            const int x0 = static_cast<int>(sx);
++            const int y0 = static_cast<int>(sy);
++            const int x1 = std::min(x0 + 1, w - 1);
++            const int y1 = std::min(y0 + 1, h - 1);
++            const int fx = static_cast<int>((sx - static_cast<float>(x0)) * 256.0f);
++            const int fy = static_cast<int>((sy - static_cast<float>(y0)) * 256.0f);
++            const int ifx = 256 - fx;
++            const int ify = 256 - fy;
++
++            const uint8_t* p00 = src.data() + (static_cast<size_t>(y0) * w + x0) * 4;
++            const uint8_t* p10 = src.data() + (static_cast<size_t>(y0) * w + x1) * 4;
++            const uint8_t* p01 = src.data() + (static_cast<size_t>(y1) * w + x0) * 4;
++            const uint8_t* p11 = src.data() + (static_cast<size_t>(y1) * w + x1) * 4;
++
++            const int w00 = (ifx * ify) >> 8;
++            const int w10 = (fx * ify) >> 8;
++            const int w01 = (ifx * fy) >> 8;
++            const int w11 = (fx * fy) >> 8;
++
++            const int px = x * 4;
++            dstRow[px]     = static_cast<uint8_t>((p00[0] * w00 + p10[0] * w10 + p01[0] * w01 + p11[0] * w11 + 128) >> 8);
++            dstRow[px + 1] = static_cast<uint8_t>((p00[1] * w00 + p10[1] * w10 + p01[1] * w01 + p11[1] * w11 + 128) >> 8);
++            dstRow[px + 2] = static_cast<uint8_t>((p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11 + 128) >> 8);
++        }
++    }
++    ALOGI("SWLDC: applied ultrawide barrel correction (%dx%d)", w, h);
++}
++
++// Stock Samsung beauty.samsung.v4 + SUPPORT_BEAUTY_BRIGHTEN:
++// Skin-tone-gated edge-preserving smoothing (targets YCbCr skin cluster only,
++// leaving eyes, hair, and background razor-sharp) + gentle skin brighten.
++void applyBeautyBrighten(uint8_t* rgba, int w, int h, int stride) {
++    std::vector<uint8_t> src(static_cast<size_t>(h) * w * 4);
++    for (int y = 0; y < h; ++y) {
++        memcpy(src.data() + static_cast<size_t>(y) * w * 4,
++                    rgba + static_cast<size_t>(y) * stride,
++                    static_cast<size_t>(w) * 4);
++    }
++
++    constexpr int kRadius = 3;
++    constexpr int kRangeSigma = 24;
++    for (int y = kRadius; y < h - kRadius; ++y) {
++        uint8_t* dstRow = rgba + static_cast<size_t>(y) * stride;
++        const uint8_t* sRow = src.data() + static_cast<size_t>(y) * w * 4;
++        for (int x = kRadius; x < w - kRadius; ++x) {
++            const int px = x * 4;
++            const int r = sRow[px], g = sRow[px + 1], b = sRow[px + 2];
++            const int cb = 128 + ((-43 * r - 85 * g + 128 * b + 128) >> 8);
++            const int cr = 128 + ((128 * r - 107 * g - 21 * b + 128) >> 8);
++            if (cb < 77 || cb > 127 || cr < 133 || cr > 173) continue;
++
++            // Soft skin probability mask (0..256)
++            const int cbDist = std::min(cb - 77, 127 - cb);
++            const int crDist = std::min(cr - 133, 173 - cr);
++            const int skinWeight = std::min(256, std::min(cbDist, crDist) * 24);
++            if (skinWeight <= 0) continue;
++
++            const int cy = rgbToLuma(r, g, b);
++            int sumR = r * 4, sumG = g * 4, sumB = b * 4, sumW = 4;
++            for (int dy = -kRadius; dy <= kRadius; dy += 2) {
++                const uint8_t* nRow = src.data() + static_cast<size_t>(y + dy) * w * 4;
++                for (int dx = -kRadius; dx <= kRadius; dx += 2) {
++                    if (dx == 0 && dy == 0) continue;
++                    const int npx = (x + dx) * 4;
++                    const int nr = nRow[npx], ng = nRow[npx + 1], nb = nRow[npx + 2];
++                    const int diff = std::abs(rgbToLuma(nr, ng, nb) - cy);
++                    if (diff < kRangeSigma) {
++                        const int wt = (kRangeSigma - diff);
++                        sumR += nr * wt;
++                        sumG += ng * wt;
++                        sumB += nb * wt;
++                        sumW += wt;
++                    }
++                }
++            }
++            const int smoothR = sumR / sumW;
++            const int smoothG = sumG / sumW;
++            const int smoothB = sumB / sumW;
++
++            // Blend 55% smoothed + gentle +5% brighten on skin pixels
++            const int alpha = (skinWeight * 140) >> 8;
++            const int outR = ((r * (256 - alpha) + smoothR * alpha) >> 8) + ((skinWeight * 6) >> 8);
++            const int outG = ((g * (256 - alpha) + smoothG * alpha) >> 8) + ((skinWeight * 5) >> 8);
++            const int outB = ((b * (256 - alpha) + smoothB * alpha) >> 8) + ((skinWeight * 4) >> 8);
++            dstRow[px]     = static_cast<uint8_t>(clamp255(outR));
++            dstRow[px + 1] = static_cast<uint8_t>(clamp255(outG));
++            dstRow[px + 2] = static_cast<uint8_t>(clamp255(outB));
++        }
++    }
++    ALOGI("Beauty: applied skin-gated smooth + brighten (%dx%d)", w, h);
++}
++
++// Stock Samsung LIVE_FOCUS (Portrait) & FOOD (food.samsung.v1) selective bokeh:
++// Separable 2-pass box-blurred background blended via smooth elliptical subject
++// mask (upper-center portrait oval or circular center food zone) + subtle tone.
++void applySelectiveBokeh(uint8_t* rgba, int w, int h, int stride, bool isFood) {
++    // Downsample 2x for fast, creamy wide-radius bokeh on Exynos 850
++    const int bw = std::max(1, w / 2);
++    const int bh = std::max(1, h / 2);
++    std::vector<uint8_t> bufA(static_cast<size_t>(bh) * bw * 3);
++    std::vector<uint8_t> bufB(static_cast<size_t>(bh) * bw * 3);
++
++    for (int y = 0; y < bh; ++y) {
++        const uint8_t* r0 = rgba + static_cast<size_t>(y * 2) * stride;
++        const uint8_t* r1 = rgba + static_cast<size_t>(std::min(h - 1, y * 2 + 1)) * stride;
++        uint8_t* dst = bufA.data() + static_cast<size_t>(y) * bw * 3;
++        for (int x = 0; x < bw; ++x) {
++            const int x0 = x * 8;
++            const int x1 = std::min(w - 1, x * 2 + 1) * 4;
++            for (int c = 0; c < 3; ++c) {
++                dst[x * 3 + c] = static_cast<uint8_t>(
++                    (r0[x0 + c] + r0[x1 + c] + r1[x0 + c] + r1[x1 + c] + 2) >> 2);
++            }
++        }
++    }
++
++    // Two passes of separable box blur (radius scaled to image size -> ~1.2% of width)
++    const int rad = std::clamp(bw / 64, 5, 18);
++    const int win = rad * 2 + 1;
++    for (int pass = 0; pass < 2; ++pass) {
++        // Horizontal: bufA -> bufB
++        for (int y = 0; y < bh; ++y) {
++            const uint8_t* src = bufA.data() + static_cast<size_t>(y) * bw * 3;
++            uint8_t* dst = bufB.data() + static_cast<size_t>(y) * bw * 3;
++            int sr = 0, sg = 0, sb = 0;
++            for (int k = -rad; k <= rad; ++k) {
++                const int cx = std::clamp(k, 0, bw - 1) * 3;
++                sr += src[cx]; sg += src[cx + 1]; sb += src[cx + 2];
++            }
++            for (int x = 0; x < bw; ++x) {
++                dst[x * 3]     = static_cast<uint8_t>(sr / win);
++                dst[x * 3 + 1] = static_cast<uint8_t>(sg / win);
++                dst[x * 3 + 2] = static_cast<uint8_t>(sb / win);
++                const int addX = std::min(bw - 1, x + rad + 1) * 3;
++                const int subX = std::max(0, x - rad) * 3;
++                sr += src[addX]     - src[subX];
++                sg += src[addX + 1] - src[subX + 1];
++                sb += src[addX + 2] - src[subX + 2];
++            }
++        }
++        // Vertical: bufB -> bufA
++        for (int x = 0; x < bw; ++x) {
++            int sr = 0, sg = 0, sb = 0;
++            for (int k = -rad; k <= rad; ++k) {
++                const int cy = std::clamp(k, 0, bh - 1);
++                const uint8_t* p = bufB.data() + (static_cast<size_t>(cy) * bw + x) * 3;
++                sr += p[0]; sg += p[1]; sb += p[2];
++            }
++            for (int y = 0; y < bh; ++y) {
++                uint8_t* d = bufA.data() + (static_cast<size_t>(y) * bw + x) * 3;
++                d[0] = static_cast<uint8_t>(sr / win);
++                d[1] = static_cast<uint8_t>(sg / win);
++                d[2] = static_cast<uint8_t>(sb / win);
++                const int addY = std::min(bh - 1, y + rad + 1);
++                const int subY = std::max(0, y - rad);
++                const uint8_t* pa = bufB.data() + (static_cast<size_t>(addY) * bw + x) * 3;
++                const uint8_t* ps = bufB.data() + (static_cast<size_t>(subY) * bw + x) * 3;
++                sr += pa[0] - ps[0];
++                sg += pa[1] - ps[1];
++                sb += pa[2] - ps[2];
++            }
++        }
++    }
++
++    const float cx = 0.5f * static_cast<float>(w);
++    const float cy = (isFood ? 0.50f : 0.44f) * static_cast<float>(h);
++    const float rx = (isFood ? 0.30f : 0.34f) * static_cast<float>(w);
++    const float ry = (isFood ? 0.30f : 0.42f) * static_cast<float>(h);
++    const float invRx = 1.0f / std::max(1.0f, rx);
++    const float invRy = 1.0f / std::max(1.0f, ry);
++
++    for (int y = 0; y < h; ++y) {
++        uint8_t* row = rgba + static_cast<size_t>(y) * stride;
++        const int by = std::min(bh - 1, y / 2);
++        const uint8_t* bRow = bufA.data() + static_cast<size_t>(by) * bw * 3;
++        const float ny = (static_cast<float>(y) - cy) * invRy;
++        const float ny2 = ny * ny;
++        for (int x = 0; x < w; ++x) {
++            const float nx = (static_cast<float>(x) - cx) * invRx;
++            const float d = std::sqrt(nx * nx + ny2);
++            // Smoothstep transition from sharp center (d <= 0.72) to full bokeh (d >= 1.38)
++            float t = std::clamp((d - 0.72f) / 0.66f, 0.0f, 1.0f);
++            t = t * t * (3.0f - 2.0f * t);
++            const int alpha = static_cast<int>(t * (isFood ? 210.0f : 235.0f));
++            const int px = x * 4;
++            const int bx = std::min(bw - 1, x / 2) * 3;
++
++            int r = (row[px]     * (256 - alpha) + bRow[bx]     * alpha + 128) >> 8;
++            int g = (row[px + 1] * (256 - alpha) + bRow[bx + 1] * alpha + 128) >> 8;
++            int b = (row[px + 2] * (256 - alpha) + bRow[bx + 2] * alpha + 128) >> 8;
++
++            if (isFood) {
++                // Warm appetizing color & gentle vibrance boost (food.samsung.v1)
++                const int luma = rgbToLuma(r, g, b);
++                r = luma + (((r - luma) * 296) >> 8) + 4;
++                g = luma + (((g - luma) * 286) >> 8) + 2;
++                b = luma + (((b - luma) * 276) >> 8) - 3;
++            }
++            row[px]     = static_cast<uint8_t>(clamp255(r));
++            row[px + 1] = static_cast<uint8_t>(clamp255(g));
++            row[px + 2] = static_cast<uint8_t>(clamp255(b));
++        }
++    }
++    ALOGI("SelectiveBokeh: mode=%s rad=%d (%dx%d)", isFood ? "FOOD" : "PORTRAIT", rad, w, h);
++}
++
 +}  // namespace
 +
 +extern "C" JNIEXPORT jint JNICALL
@@ -777,7 +1015,10 @@ index 0000000..1111111
 +        jfloat shadowStrength,
 +        jfloat highlightStrength,
 +        jfloat sharpenAmount,
-+        jint iso) {
++        jint iso,
++        jint sceneMode,
++        jboolean beautyEnabled,
++        jboolean uwDistortionCorrection) {
 +    if (!bitmapArray) return -1;
 +    const jsize count = env->GetArrayLength(bitmapArray);
 +    if (count < 1) return -1;
@@ -834,16 +1075,42 @@ index 0000000..1111111
 +        : -1.0f;
 +    const float mfnrIsoNorm = (isoNorm >= 0.0f) ? isoNorm : 0.45f;
 +
++    // Scene modes: 0=AUTO, 1=NIGHT(hifills), 2=PORTRAIT(live_focus), 3=FOOD, 4=MACRO
++    float effShadow = shadowStrength;
++    float effHighlight = highlightStrength;
++    float effSharpen = sharpenAmount;
++    float effIsoNorm = isoNorm;
++    float effMfnrIso = mfnrIsoNorm;
++    if (sceneMode == 1) {  // NIGHT (Hi-Fi Low-Light)
++        effShadow = std::min(1.0f, shadowStrength + 0.18f);
++        effHighlight = std::min(1.0f, highlightStrength + 0.12f);
++        effMfnrIso = std::max(mfnrIsoNorm, 0.72f);
++        if (effIsoNorm >= 0.0f) effIsoNorm = std::max(effIsoNorm, 0.60f);
++    } else if (sceneMode == 4) {  // MACRO (extra micro-detail)
++        effSharpen = std::min(1.0f, sharpenAmount + 0.16f);
++    }
++
 +    int rc = -1;
 +    if (!ptrs.empty() && width > 8 && height > 8) {
 +        if (ptrs.size() >= 2) {
-+            runMFNR(ptrs, width, height, stride, mfnrIsoNorm);
++            runMFNR(ptrs, width, height, stride, effMfnrIso);
 +        }
 +        runLTM(ptrs[0], width, height, stride,
-+               shadowStrength, highlightStrength, sharpenAmount, isoNorm);
++               effShadow, effHighlight, effSharpen, effIsoNorm);
++        if (uwDistortionCorrection) {
++            applyUwDistortionCorrection(ptrs[0], width, height, stride);
++        }
++        if (beautyEnabled) {
++            applyBeautyBrighten(ptrs[0], width, height, stride);
++        }
++        if (sceneMode == 2 || sceneMode == 3) {
++            applySelectiveBokeh(ptrs[0], width, height, stride, sceneMode == 3);
++        }
 +        rc = 0;
-+        ALOGI("nativeProcessBurst: frames=%zu %dx%d iso=%d done in %lld ms",
++        ALOGI("nativeProcessBurst: frames=%zu %dx%d iso=%d scene=%d beauty=%d swldc=%d done in %lld ms",
 +              ptrs.size(), width, height, static_cast<int>(iso),
++              static_cast<int>(sceneMode), static_cast<int>(beautyEnabled),
++              static_cast<int>(uwDistortionCorrection),
 +              static_cast<long long>(nowMs() - t0));
 +    }
 +
@@ -865,7 +1132,7 @@ index 286257f..e4ecc47 100644
 +# Keep JNI entrypoints for native computational photography engine
 +-keep class org.lineageos.aperture.camera.ApertureCameraEngine { *; }
 diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
-index 5d3c6fa..d0d130d 100644
+index 9d51ad1..017e41c 100644
 --- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 +++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 @@ -38,6 +38,8 @@ import androidx.activity.enableEdgeToEdge
@@ -889,7 +1156,7 @@ index 5d3c6fa..d0d130d 100644
                                      openCapturePreview(it, MediaType.PHOTO)
                                  }
                                  event.photoOutputStream?.use {
-@@ -1643,9 +1645,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1629,9 +1631,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
              // Set Camera2 CaptureRequest options
              camera2CameraControl.setCaptureRequestOptions(CaptureRequestOptions.Builder()
@@ -906,10 +1173,10 @@ index 5d3c6fa..d0d130d 100644
                  )
 diff --git a/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
 new file mode 100644
-index 0000000..1111111
+index 0000000..ea46439
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,55 @@
 +/*
 + * SPDX-FileCopyrightText: The LineageOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -923,13 +1190,23 @@ index 0000000..1111111
 +/**
 + * Native computational photography engine bundled with Aperture.
 + *
-+ * Performs global alignment + per-pixel motion-gated Multi-Frame Noise Reduction
-+ * (MFNR) across a burst of RGBA_8888 [Bitmap]s into `bitmaps[0]`, followed by
-+ * adaptive Local Tone Mapping (shadow lift + highlight protection), independent
-+ * Cb/Cr chroma denoising, and edge-aware unsharp masking.
++ * Implements stock-parity processing stages:
++ * - Global alignment + motion-gated MFNR / Hi-Fi Low-Light stacking
++ * - ISO-adaptive 3x3 bilateral luminance NR + Cb/Cr chroma NR
++ * - Noise-aware Local Tone Mapping (HDR shadow lift + highlight roll-off)
++ * - Ultrawide radial lens distortion correction (SWLDC)
++ * - Skin-tone-gated Beauty & Brighten
++ * - Live Focus (Portrait) & Food selective bokeh
++ * - Cored edge-aware unsharp masking (with Macro detail tuning)
 + */
 +object ApertureCameraEngine {
 +    private const val LOG_TAG = "ApertureCameraEngine"
++
++    const val SCENE_AUTO = 0
++    const val SCENE_NIGHT = 1
++    const val SCENE_PORTRAIT = 2
++    const val SCENE_FOOD = 3
++    const val SCENE_MACRO = 4
 +
 +    val isAvailable: Boolean = try {
 +        System.loadLibrary("aperturecamera")
@@ -950,14 +1227,17 @@ index 0000000..1111111
 +        highlightStrength: Float,
 +        sharpenAmount: Float,
 +        iso: Int = 0,
++        sceneMode: Int = SCENE_AUTO,
++        beautyEnabled: Boolean = false,
++        uwDistortionCorrection: Boolean = false,
 +    ): Int
 +}
 diff --git a/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
 new file mode 100644
-index 0000000..1111111
+index 0000000..df34f1a
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,371 @@
 +/*
 + * SPDX-FileCopyrightText: The LineageOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -969,6 +1249,10 @@ index 0000000..1111111
 +import android.content.Context
 +import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Paint
++import android.graphics.Typeface
 +import android.location.Location
 +import android.net.Uri
 +import android.os.Build
@@ -1000,6 +1284,8 @@ index 0000000..1111111
 +    private const val LOG_TAG = "BurstPhotoProcessor"
 +    private const val BURST_FRAME_COUNT_MAIN = 3
 +    private const val BURST_FRAME_COUNT_AUX = 4
++    private const val BURST_FRAME_COUNT_NIGHT_MAIN = 4
++    private const val BURST_FRAME_COUNT_NIGHT_AUX = 5
 +    private const val FILENAME_FORMAT = "yyyy-MM-dd-HH-mm-ss-SSS"
 +    private val STORAGE_DESTINATION = "${Environment.DIRECTORY_DCIM}/Camera"
 +
@@ -1036,12 +1322,21 @@ index 0000000..1111111
 +        location: Location?,
 +        mirrorHorizontal: Boolean,
 +        timestamp: Long,
++        sceneMode: Int = ApertureCameraEngine.SCENE_AUTO,
++        beautyEnabled: Boolean = false,
++        uwDistortionCorrection: Boolean = true,
++        watermarkEnabled: Boolean = false,
 +        onCaptureStarted: () -> Unit,
 +        onCaptureComplete: () -> Unit,
 +        onImageSaved: (Uri?) -> Unit,
 +        onError: (ImageCaptureException) -> Unit,
 +    ) {
-+        val targetFrames = if (camera.cameraId == "0") BURST_FRAME_COUNT_MAIN else BURST_FRAME_COUNT_AUX
++        val isNight = sceneMode == ApertureCameraEngine.SCENE_NIGHT
++        val targetFrames = if (camera.cameraId == "0") {
++            if (isNight) BURST_FRAME_COUNT_NIGHT_MAIN else BURST_FRAME_COUNT_MAIN
++        } else {
++            if (isNight) BURST_FRAME_COUNT_NIGHT_AUX else BURST_FRAME_COUNT_AUX
++        }
 +        val frames = ArrayList<ByteArray>(targetFrames)
 +        var startedNotified = false
 +        var captureCompleteNotified = false
@@ -1130,6 +1425,10 @@ index 0000000..1111111
 +        location: Location?,
 +        mirrorHorizontal: Boolean,
 +        timestamp: Long,
++        sceneMode: Int,
++        beautyEnabled: Boolean,
++        uwDistortionCorrection: Boolean,
++        watermarkEnabled: Boolean,
 +        onImageSaved: (Uri?) -> Unit,
 +        onError: (ImageCaptureException) -> Unit,
 +    ) {
@@ -1176,13 +1475,28 @@ index 0000000..1111111
 +                    0
 +                }
 +
++                val effectiveScene = if (
++                    sceneMode == ApertureCameraEngine.SCENE_AUTO && camera.cameraId == "4"
++                ) {
++                    ApertureCameraEngine.SCENE_MACRO
++                } else {
++                    sceneMode
++                }
++                val applySwldc = uwDistortionCorrection && camera.cameraId == "3"
++
 +                val rc = ApertureCameraEngine.nativeProcessBurst(
 +                    bitmaps.toTypedArray(),
 +                    shadowStrength,
 +                    highlightStrength,
 +                    sharpenAmount,
 +                    exifIso,
++                    effectiveScene,
++                    beautyEnabled,
++                    applySwldc,
 +                )
++                if (watermarkEnabled) {
++                    drawWatermark(bitmaps[0])
++                }
 +                Log.i(
 +                    LOG_TAG,
 +                    "Processed ${bitmaps.size} frames on cam=${camera.cameraId} rc=$rc"
@@ -1263,6 +1577,37 @@ index 0000000..1111111
 +            }
 +        }
 +    }
++
++    private fun drawWatermark(bitmap: Bitmap) {
++        val canvas = Canvas(bitmap)
++        val minDim = minOf(bitmap.width, bitmap.height).toFloat()
++        val textSize = (minDim * 0.026f).coerceIn(24f, 84f)
++        val marginX = minDim * 0.035f
++        val marginY = minDim * 0.035f
++
++        val modelLabel = when {
++            Build.MODEL.contains("M127", ignoreCase = true) -> "Galaxy M12"
++            Build.MODEL.contains("A127", ignoreCase = true) -> "Galaxy A12s"
++            else -> Build.MODEL
++        }
++
++        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            color = Color.argb(235, 255, 255, 255)
++            this.textSize = textSize
++            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
++            setShadowLayer(textSize * 0.14f, 0f, textSize * 0.05f, Color.argb(170, 0, 0, 0))
++        }
++        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            color = Color.argb(205, 235, 235, 235)
++            this.textSize = textSize * 0.68f
++            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
++            setShadowLayer(textSize * 0.12f, 0f, textSize * 0.04f, Color.argb(160, 0, 0, 0))
++        }
++
++        val baseY = bitmap.height - marginY
++        canvas.drawText("Quad Camera", marginX, baseY, subPaint)
++        canvas.drawText("Shot on $modelLabel", marginX, baseY - textSize * 0.92f, titlePaint)
++    }
 +}
 diff --git a/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt b/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt
 index 4cff361..6aa128a 100644
@@ -1284,10 +1629,10 @@ index 4cff361..6aa128a 100644
  fun CaptureRequestOptions.Builder.setVideoStabilizationMode(
      videoStabilizationMode: VideoStabilizationMode?
 diff --git a/app/src/main/java/org/lineageos/aperture/models/Camera.kt b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
-index 0847e6f..81818cd 100644
+index 0847e6f..7875bdf 100644
 --- a/app/src/main/java/org/lineageos/aperture/models/Camera.kt
 +++ b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
-@@ -84,6 +84,25 @@ class Camera private constructor(
+@@ -84,6 +84,26 @@ class Camera private constructor(
          }
      }
  
@@ -1301,12 +1646,13 @@ index 0847e6f..81818cd 100644
 +     * adapt cleanly in dim scenes.
 +     */
 +    val preferredPhotoAeFpsRange: android.util.Range<Int>? = run {
++        val minTarget = if (cameraFacing == CameraFacing.FRONT) 8 else 10
 +        val thirtyRanges = supportedAeFpsRanges.filter { it.upper == 30 && it.lower < 30 }
-+        thirtyRanges.filter { it.lower in 8..15 }.minByOrNull { it.lower }
++        thirtyRanges.filter { it.lower in minTarget..15 }.minByOrNull { it.lower }
 +            ?: thirtyRanges.filter { it.lower >= 8 }.minByOrNull { it.lower }
 +            ?: thirtyRanges.maxByOrNull { it.lower }
 +            ?: supportedAeFpsRanges
-+                .filter { it.upper >= 24 && it.lower in 12 until it.upper }
++                .filter { it.upper >= 24 && it.lower in minTarget until it.upper }
 +                .minByOrNull { it.lower }
 +    }
 +
@@ -1336,10 +1682,10 @@ index 1cf881f..9e88d81 100644
          ) : PhotoCaptureStatus
  
 diff --git a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
-index 0d249b8..8c4b5eb 100644
+index 0d249b8..24c42c8 100644
 --- a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
 +++ b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
-@@ -309,9 +309,17 @@ class PreferencesRepository(
+@@ -309,9 +309,37 @@ class PreferencesRepository(
      /**
       * Desired [EdgeMode].
       */
@@ -1351,6 +1697,26 @@ index 0d249b8..8c4b5eb 100644
 +        defaultValue = true,
 +    ).asPreferenceHolder()
 +
++    val photoSceneMode = primitivePreference(
++        key = "photo_scene_mode",
++        defaultValue = "auto",
++    ).asPreferenceHolder()
++
++    val beautyMode = primitivePreference(
++        key = "beauty_mode",
++        defaultValue = false,
++    ).asPreferenceHolder()
++
++    val uwDistortionCorrection = primitivePreference(
++        key = "uw_distortion_correction",
++        defaultValue = true,
++    ).asPreferenceHolder()
++
++    val photoWatermark = primitivePreference(
++        key = "photo_watermark",
++        defaultValue = false,
++    ).asPreferenceHolder()
++
      val edgeMode = enumPreference(
          key = "edge_mode",
 -        defaultValue = null,
@@ -1358,7 +1724,7 @@ index 0d249b8..8c4b5eb 100644
          enumMapper = { it: EdgeMode? ->
              when (it) {
                  null -> "default"
-@@ -328,7 +336,7 @@ class PreferencesRepository(
+@@ -328,7 +356,7 @@ class PreferencesRepository(
       */
      val noiseReductionMode = enumPreference(
          key = "noise_reduction_mode",
@@ -1368,7 +1734,7 @@ index 0d249b8..8c4b5eb 100644
              when (it) {
                  null -> "default"
 diff --git a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
-index 2fc11c2..554d45d 100644
+index 2fc11c2..87e94d8 100644
 --- a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
 +++ b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
 @@ -68,6 +68,8 @@ import org.lineageos.aperture.ext.nextPowerOfTwo
@@ -1389,7 +1755,7 @@ index 2fc11c2..554d45d 100644
                          photoOutputStream,
                      )
                  )
-@@ -1147,11 +1149,55 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -1147,11 +1149,66 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
                  )
              }
  
@@ -1408,6 +1774,13 @@ index 2fc11c2..554d45d 100644
 +                    ApertureCameraEngine.isAvailable
 +
 +                if (useBurstEngine) {
++                    val sceneModeInt = when (preferencesRepository.photoSceneMode.value) {
++                        "night" -> ApertureCameraEngine.SCENE_NIGHT
++                        "portrait" -> ApertureCameraEngine.SCENE_PORTRAIT
++                        "food" -> ApertureCameraEngine.SCENE_FOOD
++                        "macro" -> ApertureCameraEngine.SCENE_MACRO
++                        else -> ApertureCameraEngine.SCENE_AUTO
++                    }
 +                    BurstPhotoProcessor.captureAndProcess(
 +                        context = applicationContext,
 +                        cameraController = cameraController,
@@ -1416,6 +1789,10 @@ index 2fc11c2..554d45d 100644
 +                        mirrorHorizontal = cameraFacing.value == CameraFacing.FRONT &&
 +                            preferencesRepository.photoFfcMirror.value,
 +                        timestamp = timestamp,
++                        sceneMode = sceneModeInt,
++                        beautyEnabled = preferencesRepository.beautyMode.value,
++                        uwDistortionCorrection = preferencesRepository.uwDistortionCorrection.value,
++                        watermarkEnabled = preferencesRepository.photoWatermark.value,
 +                        onCaptureStarted = {
 +                            emitEvent(Event.PhotoCaptureStatus.CaptureStarted)
 +                            cameraSoundsUtils.playShutterClick()
@@ -1450,24 +1827,62 @@ index 2fc11c2..554d45d 100644
          }
      }
  
+diff --git a/app/src/main/res/values/arrays.xml b/app/src/main/res/values/arrays.xml
+index 61c19aa..c46c540 100644
+--- a/app/src/main/res/values/arrays.xml
++++ b/app/src/main/res/values/arrays.xml
+@@ -187,4 +187,21 @@
+         <item>on</item>
+         <item>on_ffc_only</item>
+     </string-array>
++
++    <!-- Photo scene mode preference -->
++    <string-array name="photo_scene_mode_entries" translatable="false">
++        <item>@string/photo_scene_mode_auto</item>
++        <item>@string/photo_scene_mode_night</item>
++        <item>@string/photo_scene_mode_portrait</item>
++        <item>@string/photo_scene_mode_food</item>
++        <item>@string/photo_scene_mode_macro</item>
++    </string-array>
++
++    <string-array name="photo_scene_mode_values" translatable="false">
++        <item>auto</item>
++        <item>night</item>
++        <item>portrait</item>
++        <item>food</item>
++        <item>macro</item>
++    </string-array>
+ </resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index b4997eb..6e6fe3f 100644
+index b4997eb..d8a6d93 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
-@@ -155,6 +155,8 @@
+@@ -155,6 +155,20 @@
      <string name="processing_title">Processing</string>
  
      <!-- Processing Preferences -->
 +    <string name="enhanced_photo_processing_title">Enhanced low-light &amp; HDR processing</string>
 +    <string name="enhanced_photo_processing_summary">Use multi-frame noise reduction and local tone mapping for cleaner, brighter photos</string>
++    <string name="photo_scene_mode_title">Shooting scene mode</string>
++    <string name="photo_scene_mode_auto">Auto HDR &amp; MFNR</string>
++    <string name="photo_scene_mode_night">Night (Hi-Fi Low-Light)</string>
++    <string name="photo_scene_mode_portrait">Portrait (Live Focus)</string>
++    <string name="photo_scene_mode_food">Food (Selective Focus)</string>
++    <string name="photo_scene_mode_macro">Macro Detail</string>
++    <string name="beauty_mode_title">Beauty &amp; skin brighten</string>
++    <string name="beauty_mode_summary">Smooth skin tones and gently brighten portraits while keeping details sharp</string>
++    <string name="uw_distortion_correction_title">Ultrawide distortion correction</string>
++    <string name="uw_distortion_correction_summary">Automatically straighten barrel distortion on 0.5x ultrawide photos</string>
++    <string name="photo_watermark_title">Device watermark</string>
++    <string name="photo_watermark_summary">Add a subtle Shot on Galaxy watermark to captured photos</string>
      <string name="processing_info">On photo mode, when ZSL mode is used, only default and off values will be taken into consideration. For video mode, only default, off and fast values will be taken into consideration.</string>
      <string name="edge_mode_title">Sharpening</string>
      <string name="edge_mode_summary">Edge enhancement improves sharpness and details in the captured image.</string>
 diff --git a/app/src/main/res/xml/processing_preferences.xml b/app/src/main/res/xml/processing_preferences.xml
-index 13209d1..cac2444 100644
+index 13209d1..c9c0d96 100644
 --- a/app/src/main/res/xml/processing_preferences.xml
 +++ b/app/src/main/res/xml/processing_preferences.xml
-@@ -14,6 +14,13 @@
+@@ -14,6 +14,43 @@
              app:selectable="false"
              app:summary="@string/processing_info" />
  
@@ -1477,6 +1892,36 @@ index 13209d1..cac2444 100644
 +            app:key="enhanced_photo_processing"
 +            app:summary="@string/enhanced_photo_processing_summary"
 +            app:title="@string/enhanced_photo_processing_title" />
++
++        <ListPreference
++            app:defaultValue="auto"
++            app:entries="@array/photo_scene_mode_entries"
++            app:entryValues="@array/photo_scene_mode_values"
++            app:iconSpaceReserved="false"
++            app:key="photo_scene_mode"
++            app:title="@string/photo_scene_mode_title"
++            app:useSimpleSummaryProvider="true" />
++
++        <SwitchPreferenceCompat
++            app:defaultValue="false"
++            app:iconSpaceReserved="false"
++            app:key="beauty_mode"
++            app:summary="@string/beauty_mode_summary"
++            app:title="@string/beauty_mode_title" />
++
++        <SwitchPreferenceCompat
++            app:defaultValue="true"
++            app:iconSpaceReserved="false"
++            app:key="uw_distortion_correction"
++            app:summary="@string/uw_distortion_correction_summary"
++            app:title="@string/uw_distortion_correction_title" />
++
++        <SwitchPreferenceCompat
++            app:defaultValue="false"
++            app:iconSpaceReserved="false"
++            app:key="photo_watermark"
++            app:summary="@string/photo_watermark_summary"
++            app:title="@string/photo_watermark_title" />
 +
          <ListPreference
              app:defaultValue="default"
