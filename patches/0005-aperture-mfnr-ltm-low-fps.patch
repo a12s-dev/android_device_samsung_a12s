@@ -49,10 +49,10 @@ index 0000000..8accba8
 +}
 diff --git a/app/native/src/aperture_camera_engine.cpp b/app/native/src/aperture_camera_engine.cpp
 new file mode 100644
-index 0000000..61e2e99
+index 0000000..1111111
 --- /dev/null
 +++ b/app/native/src/aperture_camera_engine.cpp
-@@ -0,0 +1,695 @@
+@@ -0,0 +1,800 @@
 +//
 +// SPDX-FileCopyrightText: The LineageOS Project
 +// SPDX-License-Identifier: Apache-2.0
@@ -328,9 +328,9 @@ index 0000000..61e2e99
 +    return static_cast<float>(bestSad) / static_cast<float>(bestCnt);
 +}
 +
-+// Ghost-free MFNR with sharpest-frame selection, global MAD gate, 8x8 tile
-+// consistency mask (32x32 full-res blocks), and tight max-RGB bilateral fusion.
-+void runMFNR(std::vector<uint8_t*>& frames, int w, int h, int stride) {
++// Ghost-free ISO-adaptive MFNR with sharpest-frame selection, global MAD gate,
++// 8x8 tile consistency mask (32x32 full-res blocks), and ISO-scaled bilateral fusion.
++void runMFNR(std::vector<uint8_t*>& frames, int w, int h, int stride, float isoNorm) {
 +    const int n = static_cast<int>(frames.size());
 +    if (n < 2) return;
 +
@@ -374,6 +374,13 @@ index 0000000..61e2e99
 +    const int tw = (w + 31) >> tileShift;
 +    const int th = (h + 31) >> tileShift;
 +
++    // ISO-scaled thresholds so high-ISO grain does not falsely reject static frames
++    // while genuine subject motion/shake is still strictly rejected (zero ghosting).
++    const float globalMadLimit = 14.0f + 6.0f * isoNorm;
++    const float tileLowMad = 4.0f + 3.0f * isoNorm;
++    const float tileHighMad = 12.0f + 6.0f * isoNorm;
++    const float tileRampInv = 256.0f / std::max(1.0f, tileHighMad - tileLowMad);
++
 +    std::vector<int> shiftX(n, 0);
 +    std::vector<int> shiftY(n, 0);
 +    std::vector<bool> frameValid(n, false);
@@ -388,13 +395,12 @@ index 0000000..61e2e99
 +                                        luma4x[0], luma4x[i], dw, dh,
 +                                        frames[0], frames[i], w, h, stride,
 +                                        shiftX[i], shiftY[i]);
-+        // Reject frames with excessive global shake/rotation/motion (prevents ghosting).
-+        if (mad > 14.0f) {
-+            ALOGI("MFNR rejected frame %d (dx=%d dy=%d mad=%.2f)", i, shiftX[i], shiftY[i], mad);
++        if (mad > globalMadLimit) {
++            ALOGI("MFNR rejected frame %d (dx=%d dy=%d mad=%.2f limit=%.1f)",
++                  i, shiftX[i], shiftY[i], mad, globalMadLimit);
 +            continue;
 +        }
 +
-+        // Compute per-tile (32x32 full-res = 8x8 on 4x luma) motion/rotation consistency mask.
 +        const int s4x = (shiftX[i] + (shiftX[i] >= 0 ? 2 : -2)) / 4;
 +        const int s4y = (shiftY[i] + (shiftY[i] >= 0 ? 2 : -2)) / 4;
 +        tileWeights[i].assign(static_cast<size_t>(tw) * th, 0);
@@ -422,11 +428,10 @@ index 0000000..61e2e99
 +                }
 +                if (tCnt == 0) continue;
 +                float tMad = static_cast<float>(tSad) / static_cast<float>(tCnt);
-+                // Smooth ramp: tMad <= 4 -> 256 (full), tMad >= 12 -> 0 (reject moving/rotated tile)
-+                if (tMad < 12.0f) {
-+                    uint16_t twgt = (tMad <= 4.0f)
++                if (tMad < tileHighMad) {
++                    uint16_t twgt = (tMad <= tileLowMad)
 +                        ? 256u
-+                        : static_cast<uint16_t>((12.0f - tMad) * (256.0f / 8.0f));
++                        : static_cast<uint16_t>((tileHighMad - tMad) * tileRampInv);
 +                    tileWeights[i][static_cast<size_t>(ty) * tw + tx] = twgt;
 +                    if (twgt > 0) acceptedTiles++;
 +                }
@@ -443,9 +448,12 @@ index 0000000..61e2e99
 +        return;
 +    }
 +
-+    // 256-entry tight bilateral weight LUT (sigma=14 -> strict per-pixel ghost rejection).
++    // 256-entry ISO-adaptive bilateral weight LUT:
++    // tight in daylight (sigma=12 -> razor sharp), wider in high-ISO low light
++    // (up to sigma=26 -> smoothly averages sensor noise without ghosting).
 +    uint16_t weightLut[256];
-+    const float invTwoSigma2 = 1.0f / (2.0f * 14.0f * 14.0f);
++    const float mergeSigma = 12.0f + 14.0f * isoNorm;
++    const float invTwoSigma2 = 1.0f / (2.0f * mergeSigma * mergeSigma);
 +    for (int d = 0; d < 256; ++d) {
 +        float wgt = expf(-static_cast<float>(d * d) * invTwoSigma2);
 +        int iw = static_cast<int>(wgt * 256.0f + 0.5f);
@@ -497,25 +505,109 @@ index 0000000..61e2e99
 +    }
 +}
 +
-+// Adaptive Local Tone Mapping + independent Cb/Cr chroma denoise + cored unsharp mask.
++// Fast 3x3 edge-preserving bilateral luminance denoiser using precomputed range LUTs.
++// Cleans high-ISO luminance grain (especially in dark shadows) BEFORE LTM lifts shadows,
++// while preserving crisp edges with zero watercolor smear.
++void denoiseLumaEdgePreserving(const std::vector<uint8_t>& srcY,
++                               std::vector<uint8_t>& dstY,
++                               int w, int h, float isoNorm) {
++    dstY.resize(static_cast<size_t>(w) * h);
++    if (isoNorm < 0.05f) {
++        memcpy(dstY.data(), srcY.data(), srcY.size());
++        return;
++    }
++
++    uint16_t lutNormal[256];
++    uint16_t lutShadow[256];
++    const float sigmaNormal = 6.0f + 15.0f * isoNorm;
++    const float sigmaShadow = sigmaNormal * 1.35f;
++    const float inv2N = 1.0f / (2.0f * sigmaNormal * sigmaNormal);
++    const float inv2S = 1.0f / (2.0f * sigmaShadow * sigmaShadow);
++    for (int d = 0; d < 256; ++d) {
++        int wn = static_cast<int>(expf(-static_cast<float>(d * d) * inv2N) * 128.0f + 0.5f);
++        int ws = static_cast<int>(expf(-static_cast<float>(d * d) * inv2S) * 128.0f + 0.5f);
++        lutNormal[d] = static_cast<uint16_t>(wn < 8 ? 0 : wn);
++        lutShadow[d] = static_cast<uint16_t>(ws < 8 ? 0 : ws);
++    }
++
++    // Copy border rows unchanged
++    memcpy(dstY.data(), srcY.data(), static_cast<size_t>(w));
++    memcpy(dstY.data() + static_cast<size_t>(h - 1) * w,
++           srcY.data() + static_cast<size_t>(h - 1) * w, static_cast<size_t>(w));
++
++    for (int y = 1; y < h - 1; ++y) {
++        const uint8_t* rPrev = srcY.data() + static_cast<size_t>(y - 1) * w;
++        const uint8_t* rCurr = srcY.data() + static_cast<size_t>(y) * w;
++        const uint8_t* rNext = srcY.data() + static_cast<size_t>(y + 1) * w;
++        uint8_t* rDst = dstY.data() + static_cast<size_t>(y) * w;
++
++        rDst[0] = rCurr[0];
++        rDst[w - 1] = rCurr[w - 1];
++
++        for (int x = 1; x < w - 1; ++x) {
++            const int c = rCurr[x];
++            const uint16_t* lut = (c < 80) ? lutShadow : lutNormal;
++
++            uint32_t wSum = 256u; // center pixel spatial weight = 2.0 (256)
++            uint32_t acc = static_cast<uint32_t>(c) * 256u;
++
++            // 4-connected neighbors (spatial weight 1.0 -> lut[d])
++            int n0 = rPrev[x];     uint32_t w0 = lut[abs(n0 - c)];
++            int n1 = rNext[x];     uint32_t w1 = lut[abs(n1 - c)];
++            int n2 = rCurr[x - 1]; uint32_t w2 = lut[abs(n2 - c)];
++            int n3 = rCurr[x + 1]; uint32_t w3 = lut[abs(n3 - c)];
++            acc += static_cast<uint32_t>(n0) * w0 + static_cast<uint32_t>(n1) * w1 +
++                   static_cast<uint32_t>(n2) * w2 + static_cast<uint32_t>(n3) * w3;
++            wSum += w0 + w1 + w2 + w3;
++
++            // Diagonal neighbors (spatial weight 0.5 -> lut[d] >> 1)
++            int d0 = rPrev[x - 1]; uint32_t wd0 = lut[abs(d0 - c)] >> 1;
++            int d1 = rPrev[x + 1]; uint32_t wd1 = lut[abs(d1 - c)] >> 1;
++            int d2 = rNext[x - 1]; uint32_t wd2 = lut[abs(d2 - c)] >> 1;
++            int d3 = rNext[x + 1]; uint32_t wd3 = lut[abs(d3 - c)] >> 1;
++            acc += static_cast<uint32_t>(d0) * wd0 + static_cast<uint32_t>(d1) * wd1 +
++                   static_cast<uint32_t>(d2) * wd2 + static_cast<uint32_t>(d3) * wd3;
++            wSum += wd0 + wd1 + wd2 + wd3;
++
++            rDst[x] = static_cast<uint8_t>((acc + (wSum >> 1)) / wSum);
++        }
++    }
++}
++
++// Stock-style noise-aware Local Tone Mapping + edge-preserving luma denoise +
++// independent Cb/Cr chroma denoise + ISO-adaptive cored unsharp mask.
 +void runLTM(uint8_t* rgba, int w, int h, int stride,
-+            float shadowStrength, float highlightStrength, float sharpenAmount) {
-+    // 1) Histogram on sampled pixels (fast).
++            float shadowStrength, float highlightStrength, float sharpenAmount,
++            float isoNorm) {
++    // 1) Extract full-res luma + build histogram.
++    std::vector<uint8_t> origYPlane(static_cast<size_t>(w) * h);
 +    uint32_t hist[256] = {0};
 +    uint64_t lumaSum = 0;
 +    uint64_t sampleCount = 0;
-+    for (int y = 0; y < h; y += 2) {
++
++    for (int y = 0; y < h; ++y) {
 +        const uint8_t* row = rgba + static_cast<size_t>(y) * stride;
-+        for (int x = 0; x < w; x += 2) {
-+            uint8_t l = rgbToLuma(row[x * 4], row[x * 4 + 1], row[x * 4 + 2]);
-+            hist[l]++;
-+            lumaSum += l;
-+            sampleCount++;
++        uint8_t* yRow = origYPlane.data() + static_cast<size_t>(y) * w;
++        const bool sampleRow = ((y & 1) == 0);
++        for (int x = 0; x < w; ++x) {
++            const int px = x * 4;
++            const uint8_t l = rgbToLuma(row[px], row[px + 1], row[px + 2]);
++            yRow[x] = l;
++            if (sampleRow && ((x & 1) == 0)) {
++                hist[l]++;
++                lumaSum += l;
++                sampleCount++;
++            }
 +        }
 +    }
 +    if (sampleCount == 0) return;
 +
 +    const float mean = static_cast<float>(lumaSum) / static_cast<float>(sampleCount);
++    // If EXIF ISO was unavailable (isoNorm < 0), infer noise level from scene darkness.
++    if (isoNorm < 0.0f) {
++        isoNorm = std::clamp((115.0f - mean) / 85.0f, 0.0f, 1.0f);
++    }
++
 +    uint64_t cum = 0;
 +    int p10 = 0, p90 = 255;
 +    bool got10 = false;
@@ -527,11 +619,17 @@ index 0000000..61e2e99
 +        if (cum >= t90) { p90 = i; break; }
 +    }
 +
-+    // 2) Build 256-entry adaptive tone curve LUT (zero powf in pixel loop!).
++    // 2) Edge-preserving luminance denoise BEFORE shadow lifting & sharpening.
++    std::vector<uint8_t> cleanYPlane;
++    denoiseLumaEdgePreserving(origYPlane, cleanYPlane, w, h, isoNorm);
++
++    // 3) Build 256-entry noise-aware adaptive tone curve LUT.
++    // Moderate shadow lift at very high ISO so deep shadows stay clean & rich.
 +    float gamma = 1.0f;
 +    if (mean < 118.0f && shadowStrength > 0.0f) {
 +        float darkness = std::clamp((118.0f - mean) / 88.0f, 0.0f, 1.0f);
-+        gamma -= 0.34f * shadowStrength * darkness;
++        float noiseTaper = 1.0f - 0.35f * isoNorm;
++        gamma -= 0.30f * shadowStrength * darkness * noiseTaper;
 +    }
 +    float hiRoll = 0.0f;
 +    if (p90 > 210 && highlightStrength > 0.0f) {
@@ -543,21 +641,19 @@ index 0000000..61e2e99
 +    for (int i = 0; i < 256; ++i) {
 +        float x = static_cast<float>(i) / 255.0f;
 +        float y = powf(x, gamma);
-+        // Smooth highlight shoulder roll-off above 0.72 so highlights never clip.
 +        if (hiRoll > 0.0f && y > 0.72f) {
 +            float excess = (y - 0.72f) / 0.28f;
 +            y = 0.72f + 0.28f * (excess / (1.0f + hiRoll * excess));
 +        }
-+        // Keep true blacks anchored so shadows don't look milky/grey.
-+        if (i < 16) {
-+            float t = static_cast<float>(i) / 16.0f;
++        // Keep deep blacks anchored so high-ISO shadows never look washed out.
++        if (i < 20) {
++            float t = static_cast<float>(i) / 20.0f;
 +            y = x * (1.0f - t) + y * t;
 +        }
 +        toneLut[i] = static_cast<uint8_t>(clamp255(static_cast<int>(y * 255.0f + 0.5f)));
 +    }
 +
-+    // 3) 4x downsampled luma + blurred luma (for local contrast) + 4x smooth Cb/Cr
-+    //    (for independent chroma denoise in shadows — never mixing Cb and Cr!).
++    // 4) 4x downsampled clean luma + blurred luma (local contrast) + 4x smooth Cb/Cr.
 +    int dw = std::max(1, w / 4);
 +    int dh = std::max(1, h / 4);
 +    std::vector<uint8_t> luma4x(static_cast<size_t>(dw) * dh);
@@ -566,13 +662,14 @@ index 0000000..61e2e99
 +
 +    for (int y = 0; y < dh; ++y) {
 +        const uint8_t* row = rgba + static_cast<size_t>(y * 4) * stride;
++        const uint8_t* cyRow = cleanYPlane.data() + static_cast<size_t>(y * 4) * w;
 +        size_t off = static_cast<size_t>(y) * dw;
 +        for (int x = 0; x < dw; ++x) {
 +            const int px = x * 4 * 4;
 +            const int r = row[px];
 +            const int g = row[px + 1];
 +            const int b = row[px + 2];
-+            luma4x[off + x] = rgbToLuma(r, g, b);
++            luma4x[off + x] = cyRow[x * 4];
 +            int cb = ((-43 * r - 85 * g + 128 * b + 128) >> 8) + 128;
 +            int cr = ((128 * r - 107 * g - 21 * b + 128) >> 8) + 128;
 +            cb4x[off + x] = static_cast<uint8_t>(clamp255(cb));
@@ -584,17 +681,20 @@ index 0000000..61e2e99
 +    std::vector<uint8_t> blurCb4x;
 +    std::vector<uint8_t> blurCr4x;
 +    separableBoxBlur(luma4x, blurLuma4x, dw, dh, 5);
-+    separableBoxBlur(cb4x, blurCb4x, dw, dh, 2);
-+    separableBoxBlur(cr4x, blurCr4x, dw, dh, 2);
++    const int chromaRadius = (isoNorm > 0.45f) ? 3 : 2;
++    separableBoxBlur(cb4x, blurCb4x, dw, dh, chromaRadius);
++    separableBoxBlur(cr4x, blurCr4x, dw, dh, chromaRadius);
 +
-+    // 4) Apply tone curve + local contrast + independent chroma denoise per pixel.
-+    const float localContrastAmt = 0.22f * shadowStrength;
-+    const float sharpenScale = std::clamp(sharpenAmount, 0.0f, 1.0f) * 0.45f;
++    // 5) Apply tone curve + noise-aware local contrast + ISO-scaled chroma denoise.
++    const float localContrastAmt = 0.18f * shadowStrength * (1.0f - 0.45f * isoNorm);
++    const int chromaShadowBlend = 96 + static_cast<int>(56.0f * isoNorm);  // 96..152 / 256
++    const int chromaMidBlend = 48 + static_cast<int>(36.0f * isoNorm);     // 48..84 / 256
++    const int chromaRangeGate = 28 + static_cast<int>(12.0f * isoNorm);    // 28..40
 +
-+    // Keep previous row's original luma for fast cored 3x3 sharpening without a full-frame copy.
 +    std::vector<uint8_t> mappedY(static_cast<size_t>(w) * h);
 +    for (int y = 0; y < h; ++y) {
 +        uint8_t* row = rgba + static_cast<size_t>(y) * stride;
++        const uint8_t* cyRow = cleanYPlane.data() + static_cast<size_t>(y) * w;
 +        const int by = std::min(dh - 1, y >> 2);
 +        const size_t boff = static_cast<size_t>(by) * dw;
 +        uint8_t* yDst = mappedY.data() + static_cast<size_t>(y) * w;
@@ -605,31 +705,27 @@ index 0000000..61e2e99
 +            const int g = row[px + 1];
 +            const int b = row[px + 2];
 +
-+            const int origY = rgbToLuma(r, g, b);
++            const int cleanY = cyRow[x];
 +            const int bx = std::min(dw - 1, x >> 2);
 +            const int localMean = blurLuma4x[boff + bx];
 +
-+            // Global LUT + local contrast boost
-+            int targetY = toneLut[origY];
-+            int detail = origY - localMean;
++            int targetY = toneLut[cleanY];
++            int detail = cleanY - localMean;
 +            targetY = clamp255(targetY + static_cast<int>(detail * localContrastAmt));
 +            yDst[x] = static_cast<uint8_t>(targetY);
 +
-+            // Convert RGB -> Cb/Cr, apply independent gentle chroma denoise
-+            // (stronger in noisy shadows, weaker in well-lit saturated areas).
 +            int cb = ((-43 * r - 85 * g + 128 * b + 128) >> 8) + 128;
 +            int cr = ((128 * r - 107 * g - 21 * b + 128) >> 8) + 128;
 +            const int sCb = blurCb4x[boff + bx];
 +            const int sCr = blurCr4x[boff + bx];
-+            const int chromaBlend = (origY < 75) ? 96 : 48;  // out of 256
-+            if (abs(cb - sCb) < 28) {
++            const int chromaBlend = (cleanY < 80) ? chromaShadowBlend : chromaMidBlend;
++            if (abs(cb - sCb) < chromaRangeGate) {
 +                cb = (cb * (256 - chromaBlend) + sCb * chromaBlend + 128) >> 8;
 +            }
-+            if (abs(cr - sCr) < 28) {
++            if (abs(cr - sCr) < chromaRangeGate) {
 +                cr = (cr * (256 - chromaBlend) + sCr * chromaBlend + 128) >> 8;
 +            }
 +
-+            // Reconstruct RGB from (targetY, cb, cr)
 +            const int c = targetY;
 +            const int d = cb - 128;
 +            const int e = cr - 128;
@@ -642,7 +738,9 @@ index 0000000..61e2e99
 +        }
 +    }
 +
-+    // 5) Cored edge-aware unsharp mask on luminance (avoids sharpening flat noise).
++    // 6) ISO-adaptive cored edge-aware unsharp mask (never sharpens flat shadow grain).
++    const float sharpenScale = std::clamp(sharpenAmount, 0.0f, 1.0f) * 0.42f * (1.0f - 0.35f * isoNorm);
++    const int coring = 5 + static_cast<int>(8.0f * isoNorm);
 +    if (sharpenScale > 0.01f) {
 +        const int scaleQ8 = static_cast<int>(sharpenScale * 256.0f);
 +        for (int y = 1; y < h - 1; ++y) {
@@ -655,8 +753,7 @@ index 0000000..61e2e99
 +                const int center = yCurr[x];
 +                const int avg4 = (yPrev[x] + yNext[x] + yCurr[x - 1] + yCurr[x + 1] + 2) >> 2;
 +                const int hp = center - avg4;
-+                // Coring threshold: ignore tiny noise ripples (|hp| <= 5).
-+                if (hp > 5 || hp < -5) {
++                if (hp > coring || hp < -coring) {
 +                    const int delta = (hp * scaleQ8) >> 8;
 +                    const int px = x * 4;
 +                    row[px] = static_cast<uint8_t>(clamp255(row[px] + delta));
@@ -667,8 +764,8 @@ index 0000000..61e2e99
 +        }
 +    }
 +
-+    ALOGI("LTM: %dx%d mean=%.1f p10=%d p90=%d gamma=%.3f hiRoll=%.3f",
-+          w, h, mean, p10, p90, gamma, hiRoll);
++    ALOGI("LTM+NR: %dx%d mean=%.1f p10=%d p90=%d isoNorm=%.2f gamma=%.3f hiRoll=%.3f coring=%d",
++          w, h, mean, p10, p90, isoNorm, gamma, hiRoll, coring);
 +}
 +
 +}  // namespace
@@ -679,7 +776,8 @@ index 0000000..61e2e99
 +        jobjectArray bitmapArray,
 +        jfloat shadowStrength,
 +        jfloat highlightStrength,
-+        jfloat sharpenAmount) {
++        jfloat sharpenAmount,
++        jint iso) {
 +    if (!bitmapArray) return -1;
 +    const jsize count = env->GetArrayLength(bitmapArray);
 +    if (count < 1) return -1;
@@ -730,16 +828,23 @@ index 0000000..61e2e99
 +        ptrs.push_back(static_cast<uint8_t*>(pixels));
 +    }
 +
++    // Normalize ISO (100..1200+ -> 0.0..1.0); negative signals runLTM to estimate from scene luma.
++    const float isoNorm = (iso > 0)
++        ? std::clamp(static_cast<float>(iso - 100) / 1100.0f, 0.0f, 1.0f)
++        : -1.0f;
++    const float mfnrIsoNorm = (isoNorm >= 0.0f) ? isoNorm : 0.45f;
++
 +    int rc = -1;
 +    if (!ptrs.empty() && width > 8 && height > 8) {
 +        if (ptrs.size() >= 2) {
-+            runMFNR(ptrs, width, height, stride);
++            runMFNR(ptrs, width, height, stride, mfnrIsoNorm);
 +        }
 +        runLTM(ptrs[0], width, height, stride,
-+               shadowStrength, highlightStrength, sharpenAmount);
++               shadowStrength, highlightStrength, sharpenAmount, isoNorm);
 +        rc = 0;
-+        ALOGI("nativeProcessBurst: frames=%zu %dx%d done in %lld ms",
-+              ptrs.size(), width, height, static_cast<long long>(nowMs() - t0));
++        ALOGI("nativeProcessBurst: frames=%zu %dx%d iso=%d done in %lld ms",
++              ptrs.size(), width, height, static_cast<int>(iso),
++              static_cast<long long>(nowMs() - t0));
 +    }
 +
 +    for (size_t i = 0; i < bmps.size(); ++i) {
@@ -801,10 +906,10 @@ index 5d3c6fa..d0d130d 100644
                  )
 diff --git a/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
 new file mode 100644
-index 0000000..06db56c
+index 0000000..1111111
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,42 @@
 +/*
 + * SPDX-FileCopyrightText: The LineageOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -844,14 +949,15 @@ index 0000000..06db56c
 +        shadowStrength: Float,
 +        highlightStrength: Float,
 +        sharpenAmount: Float,
++        iso: Int = 0,
 +    ): Int
 +}
 diff --git a/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
 new file mode 100644
-index 0000000..5e933a0
+index 0000000..1111111
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,306 @@
 +/*
 + * SPDX-FileCopyrightText: The LineageOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -892,7 +998,8 @@ index 0000000..5e933a0
 + */
 +object BurstPhotoProcessor {
 +    private const val LOG_TAG = "BurstPhotoProcessor"
-+    private const val BURST_FRAME_COUNT = 2
++    private const val BURST_FRAME_COUNT_MAIN = 3
++    private const val BURST_FRAME_COUNT_AUX = 4
 +    private const val FILENAME_FORMAT = "yyyy-MM-dd-HH-mm-ss-SSS"
 +    private val STORAGE_DESTINATION = "${Environment.DIRECTORY_DCIM}/Camera"
 +
@@ -934,7 +1041,8 @@ index 0000000..5e933a0
 +        onImageSaved: (Uri?) -> Unit,
 +        onError: (ImageCaptureException) -> Unit,
 +    ) {
-+        val frames = ArrayList<ByteArray>(BURST_FRAME_COUNT)
++        val targetFrames = if (camera.cameraId == "0") BURST_FRAME_COUNT_MAIN else BURST_FRAME_COUNT_AUX
++        val frames = ArrayList<ByteArray>(targetFrames)
 +        var startedNotified = false
 +        var captureCompleteNotified = false
 +
@@ -971,7 +1079,7 @@ index 0000000..5e933a0
 +                            frames.add(bytes)
 +                        }
 +
-+                        if (index + 1 < BURST_FRAME_COUNT) {
++                        if (index + 1 < targetFrames) {
 +                            mainHandler.post { captureNext(index + 1) }
 +                        } else {
 +                            notifyCaptureComplete()
@@ -1052,16 +1160,28 @@ index 0000000..5e933a0
 +                val isDimAuxOrFront = camera.cameraFacing == CameraFacing.FRONT ||
 +                    camera.intrinsicZoomRatio < 0.85f ||
 +                    camera.cameraId == "2" ||
-+                    camera.cameraId == "3"
++                    camera.cameraId == "3" ||
++                    camera.cameraId == "4"
 +                val shadowStrength = if (isDimAuxOrFront) 1.0f else 0.75f
 +                val highlightStrength = 0.75f
 +                val sharpenAmount = if (isDimAuxOrFront) 0.35f else 0.30f
++
++                val exifIso = try {
++                    val e = ExifInterface(ByteArrayInputStream(frames[0]))
++                    e.getAttributeInt(
++                        ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
++                        e.getAttributeInt(ExifInterface.TAG_ISO_SPEED_RATINGS, 0)
++                    )
++                } catch (_: Throwable) {
++                    0
++                }
 +
 +                val rc = ApertureCameraEngine.nativeProcessBurst(
 +                    bitmaps.toTypedArray(),
 +                    shadowStrength,
 +                    highlightStrength,
 +                    sharpenAmount,
++                    exifIso,
 +                )
 +                Log.i(
 +                    LOG_TAG,
@@ -1182,8 +1302,8 @@ index 0847e6f..81818cd 100644
 +     */
 +    val preferredPhotoAeFpsRange: android.util.Range<Int>? = run {
 +        val thirtyRanges = supportedAeFpsRanges.filter { it.upper == 30 && it.lower < 30 }
-+        thirtyRanges.filter { it.lower in 15..20 }.minByOrNull { it.lower }
-+            ?: thirtyRanges.filter { it.lower >= 12 }.minByOrNull { it.lower }
++        thirtyRanges.filter { it.lower in 8..15 }.minByOrNull { it.lower }
++            ?: thirtyRanges.filter { it.lower >= 8 }.minByOrNull { it.lower }
 +            ?: thirtyRanges.maxByOrNull { it.lower }
 +            ?: supportedAeFpsRanges
 +                .filter { it.upper >= 24 && it.lower in 12 until it.upper }

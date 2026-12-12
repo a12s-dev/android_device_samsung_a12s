@@ -50,6 +50,6 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 ## - Do NOT force TARGET_USES_VULKAN=false: letting it default to true (like the
 ##   working a21s) enables Vulkan HWUI for app/SystemUI rendering, which is what
 ##   makes recents/QS/lockscreen blur and animations keep up with OneUI.
-TARGET_USES_VULKAN := true
+TARGET_USES_VULKAN := false
 BOARD_GRALLOC4_LEGACY_V3_HANDLE := false
 $(call soong_config_set_bool,arm_gralloc,gralloc3_compat_handle,false)

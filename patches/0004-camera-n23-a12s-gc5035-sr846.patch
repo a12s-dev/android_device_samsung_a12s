@@ -296,7 +296,7 @@ index b75e982..3ce86eb 100644
  #define SENSOR_NAME_PATH_FRONT "/sys/class/camera/front/front_sensorid"
  #define SENSOR_NAME_PATH_SECURE "/sys/class/camera/secure/secure_sensorid"
 diff --git a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
-index a418271..7cfa4be 100644
+index a418271..830d0de 100644
 --- a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 +++ b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 @@ -153,6 +153,8 @@ bool m_getSensorGyroSupport(int cameraId)
@@ -334,7 +334,24 @@ index a418271..7cfa4be 100644
  #else
      case SENSOR_NAME_OV12A10:
          sensorInfo = new ExynosCameraSensor12A10(sensorId);
-@@ -605,14 +617,100 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
+@@ -286,6 +298,16 @@ struct ExynosCameraSensorInfoBase *createExynosCameraSensorInfo(int cameraId, __
+         break;
+     case SENSOR_NAME_GC02M1:
+         sensorInfo = new ExynosCameraSensorGC02M1(sensorId);
++        if (cameraId == CAMERA_ID_BACK_4) {
++            /* Macro (SS4): 4cm close-focus lens -> 1.1x badge in Aperture */
++            sensorInfo->focalLength = 2.13f;
++            sensorInfo->focalLengthIn35mmLength = 27;
++            sensorInfo->minimumFocusDistance = 25.0f;
++        } else {
++            /* Depth (SS2): 0.9x distinct from Main (1x) and Macro (1.1x) */
++            sensorInfo->focalLength = 1.77f;
++            sensorInfo->focalLengthIn35mmLength = 23;
++        }
+         snprintf(sensorInfo->name, sizeof(sensorInfo->name), "GC02M1");
+         break;
+     default:
+@@ -605,14 +627,100 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
      setUltraWideLensInfo(this);
  };
  
@@ -356,7 +373,7 @@ index a418271..7cfa4be 100644
      setUltraWideLensInfo(this);
 +    sensitivityRange[MAX] = 1600;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
 +    maxAnalogSensitivity = 800;
 +    rawOutputList = A12S_SR846_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_SR846_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
@@ -401,13 +418,13 @@ index a418271..7cfa4be 100644
 +    setUltraWideLensInfo(this);
 +    aperture = 2.2f;
 +    fNumber = 2.2f;
-+    focalLength = 1.67f;
++    focalLength = 1.11f;
 +    focalLengthIn35mmLength = 13;
 +    sensitivityRange[MIN] = 50;
 +    sensitivityRange[MAX] = 1600;
 +    maxAnalogSensitivity = 800;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
 +    rawOutputList = A12S_GC5035_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GC5035_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
@@ -428,7 +445,7 @@ index a418271..7cfa4be 100644
  {
 -    /* Use ExynosCameraSensorGM2Base Constructor */
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
 +    rawOutputList = A12S_GM2_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GM2_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
@@ -436,7 +453,7 @@ index a418271..7cfa4be 100644
  };
  
  ExynosCameraSensorHI1336::ExynosCameraSensorHI1336(int sensorId) : ExynosCameraSensorHI1336Base(sensorId)
-@@ -629,6 +727,18 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
+@@ -629,6 +737,18 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
      flashAvailable = ANDROID_FLASH_INFO_AVAILABLE_FALSE;
      aeModes = AVAILABLE_AE_MODES_NOFLASH;
      aeModesLength = ARRAY_LENGTH(AVAILABLE_AE_MODES_NOFLASH);
@@ -447,7 +464,7 @@ index a418271..7cfa4be 100644
 +    sensitivityRange[MAX] = 1600;
 +    maxAnalogSensitivity = 400;
 +    exposureTimeRange[MAX] = 500000000L;
-+    defaultFpsMin[DEFAULT_FPS_STILL] = 15;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
 +    rawOutputList = A12S_GC02M1_RAW_OUTPUT_LIST;
 +    rawOutputListMax = sizeof(A12S_GC02M1_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
 +    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;

@@ -26,10 +26,10 @@ on boot
 
     # Fast Mali-G52 DVFS ramp and keep GPU awake between animation frames
     write /sys/devices/platform/11500000.mali/highspeed_clock 754000
-    write /sys/devices/platform/11500000.mali/highspeed_load 65
+    write /sys/devices/platform/11500000.mali/highspeed_load 55
     write /sys/devices/platform/11500000.mali/highspeed_delay 0
     write /sys/devices/platform/11500000.mali/polling_speed 16
-    write /sys/kernel/gpu/gpu_poweroff_delay 100
+    write /sys/kernel/gpu/gpu_poweroff_delay 200
 
     # Stock G2D contention blocking
     write /sys/module/g2d_task/parameters/block_on_contension 1
