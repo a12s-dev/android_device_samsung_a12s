@@ -13,12 +13,10 @@ persist.vendor.recovery_update=true
 bluetooth.device.default_name=Galaxy A12
 
 ## Graphics
-## - ro.hwui.use_vulkan is derived from TARGET_USES_VULKAN (true -> Mali Vulkan HWUI),
-##   matching the working a21s; this accelerates SystemUI blur/animations.
 ## - SF renderengine stays GLES (skiaglthreaded): the vendor libGLES_mali.so is
 ##   stable on GLES; the Vulkan SF renderengine path hangs boot on this blob.
-## - Restore stock A127FXJ5 SF frame-pacing props (from stock vendor build.prop):
-##   disable_backpressure + 0-phase vsync + latch_unsignaled match the stock UI.
+## - Proper Android 17 60Hz VSync phase offsets prevent App and SF from colliding
+##   on the same VSync edge on single-core Mali-G52 MP1.
 debug.renderengine.backend=skiaglthreaded
 debug.hwui.renderer=skiagl
 ro.hwui.use_vulkan=false
@@ -36,10 +34,12 @@ ro.hwui.text_small_cache_width=1024
 ro.hwui.text_small_cache_height=1024
 ro.hwui.text_large_cache_width=2048
 ro.hwui.text_large_cache_height=1024
-ro.surface_flinger.vsync_event_phase_offset_ns=0
-ro.surface_flinger.vsync_sf_event_phase_offset_ns=0
-debug.sf.high_fps_late_app_phase_offset_ns=0
-debug.sf.high_fps_late_sf_phase_offset_ns=0
+ro.surface_flinger.vsync_event_phase_offset_ns=2000000
+ro.surface_flinger.vsync_sf_event_phase_offset_ns=6000000
+debug.sf.late.sf.duration=10500000
+debug.sf.late.app.duration=16600000
+debug.sf.early.sf.duration=13500000
+debug.sf.early.app.duration=16600000
 ## Samsung active-launch touch boost (from stock vendor build.prop)
 sys.config.activelaunch_enable=true
 
