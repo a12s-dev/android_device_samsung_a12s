@@ -1380,7 +1380,7 @@ index 0000000..df34f1a
 +                            notifyCaptureComplete()
 +                            processAndSave(
 +                                context, camera, frames, location, mirrorHorizontal,
-+                                timestamp, onImageSaved, onError
++                                timestamp, sceneMode, beautyEnabled, uwDistortionCorrection, watermarkEnabled, onImageSaved, onError
 +                            )
 +                        }
 +                    }
@@ -1391,7 +1391,7 @@ index 0000000..df34f1a
 +                        if (frames.isNotEmpty()) {
 +                            processAndSave(
 +                                context, camera, frames, location, mirrorHorizontal,
-+                                timestamp, onImageSaved, onError
++                                timestamp, sceneMode, beautyEnabled, uwDistortionCorrection, watermarkEnabled, onImageSaved, onError
 +                            )
 +                        } else {
 +                            mainHandler.post { onError(exception) }
