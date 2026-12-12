@@ -35,7 +35,8 @@ $(call inherit-product, frameworks/native/build/phone-xhdpi-4096-dalvik-heap.mk)
 
 # Device-specific init rc
 PRODUCT_COPY_FILES += \
-    device/samsung/a12s/configs/init/init.a12s.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.a12s.rc
+    device/samsung/a12s/configs/init/init.a12s.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.a12s.rc \
+    device/samsung/a12s/configs/init/init.a12s.system.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.a12s.system.rc
 
 # Device overlays
 DEVICE_PACKAGE_OVERLAYS += device/samsung/a12s/overlay

@@ -1,0 +1,28 @@
+# Copyright (C) 2026 The LineageOS Project
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# System-context init tuning (runs under init rather than vendor_init so
+# cpuset, /proc/sys/net, and /proc/sys/vm writes pass SELinux Enforcing cleanly).
+
+on property:sys.boot_completed=1
+    write /dev/cpuset/top-app/cpus 0-7
+    write /dev/cpuset/foreground/cpus 0-6
+    write /dev/cpuset/system-background/cpus 0-3
+    write /dev/cpuset/background/cpus 0-2
+
+    # Wi-Fi / TCP throughput & latency tuning
+    write /proc/sys/net/ipv4/tcp_fastopen 3
+    write /proc/sys/net/ipv4/tcp_mtu_probing 1
+    write /proc/sys/net/ipv4/tcp_low_latency 1
+    write /proc/sys/net/ipv4/tcp_rmem "4096 131072 6291456"
+    write /proc/sys/net/ipv4/tcp_wmem "4096 65536 4194304"
+    write /proc/sys/net/core/rmem_max 6291456
+    write /proc/sys/net/core/wmem_max 4194304
+
+    # VM tuning
+    write /proc/sys/vm/min_free_order_shift 4
+    write /proc/sys/vm/page-cluster 0
+    write /proc/sys/vm/dirty_ratio 15
+    write /proc/sys/vm/dirty_background_ratio 5
+    write /proc/sys/vm/vfs_cache_pressure 80
