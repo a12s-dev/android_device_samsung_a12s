@@ -43,15 +43,8 @@ on boot
     write /sys/class/input_booster/enable_event 1
     write /sys/class/input_booster/touch/head "150 1742000 1742000 1539000 0 1 1"
     write /sys/class/input_booster/touch/tail "350 1456000 1456000 1352000 0 1 1"
-    # Active-launch amp-to-app switch (stock touch boost)
-    setprop sys.config.amp_to_app_switch 6000
 
 on property:sys.boot_completed=1
-    write /dev/cpuset/top-app/cpus 0-7
-    write /dev/cpuset/foreground/cpus 0-6
-    write /dev/cpuset/system-background/cpus 0-3
-    write /dev/cpuset/background/cpus 0-2
-    write /proc/sys/vm/min_free_order_shift 4
     write /sys/module/zram/parameters/zram_balance_ratio 40
 
     # Schedutil rate limits (fast ramp up, hold across 2.5 frames to prevent mid-frame clock drops)
@@ -60,22 +53,9 @@ on property:sys.boot_completed=1
     write /sys/devices/system/cpu/cpufreq/policy4/schedutil/up_rate_limit_us 500
     write /sys/devices/system/cpu/cpufreq/policy4/schedutil/down_rate_limit_us 40000
 
-    # Wi-Fi / TCP throughput & latency tuning
-    write /proc/sys/net/ipv4/tcp_fastopen 3
-    write /proc/sys/net/ipv4/tcp_mtu_probing 1
-    write /proc/sys/net/ipv4/tcp_low_latency 1
-    write /proc/sys/net/ipv4/tcp_rmem "4096 131072 6291456"
-    write /proc/sys/net/ipv4/tcp_wmem "4096 65536 4194304"
-    write /proc/sys/net/core/rmem_max 6291456
-    write /proc/sys/net/core/wmem_max 4194304
-
-    # eMMC 5.1 I/O queue and VM tuning
+    # eMMC 5.1 I/O queue tuning
     write /sys/block/mmcblk0/queue/nr_requests 128
     write /sys/block/mmcblk0/queue/iostats 0
     write /sys/block/mmcblk0/queue/add_random 0
     write /sys/block/mmcblk0/queue/read_ahead_kb 512
-    write /proc/sys/vm/page-cluster 0
     write /proc/sys/vm/swappiness 100
-    write /proc/sys/vm/dirty_ratio 15
-    write /proc/sys/vm/dirty_background_ratio 5
-    write /proc/sys/vm/vfs_cache_pressure 80
