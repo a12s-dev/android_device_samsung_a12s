@@ -34,7 +34,7 @@ on boot
     write /sys/devices/platform/11500000.mali/highspeed_load 45
     write /sys/devices/platform/11500000.mali/highspeed_delay 0
     write /sys/devices/platform/11500000.mali/polling_speed 16
-    write /sys/kernel/gpu/gpu_poweroff_delay 500
+    write /sys/devices/platform/11500000.mali/power/autosuspend_delay_ms 150
 
     # Stock G2D contention blocking
     write /sys/module/g2d_task/parameters/block_on_contension 1
@@ -43,7 +43,6 @@ on boot
     write /sys/class/input_booster/enable_event 0
 
 on property:sys.boot_completed=1
-    write /sys/module/zram/parameters/zram_balance_ratio 40
 
     # Schedutil rate limits matched to ACPM IPC latency and 60Hz frame cadence
     write /sys/devices/system/cpu/cpufreq/policy0/schedutil/up_rate_limit_us 1500
