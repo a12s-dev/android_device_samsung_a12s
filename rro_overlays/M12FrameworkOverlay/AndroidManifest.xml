@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.lineageos.overlay.m12.framework">
+
+    <application android:hasCode="false" />
+    <overlay
+        android:isStatic="true"
+        android:priority="800"
+        android:requiredSystemPropertyName="ro.boot.product.hardware.sku"
+        android:requiredSystemPropertyValue="m12"
+        android:targetPackage="android" />
+</manifest>
