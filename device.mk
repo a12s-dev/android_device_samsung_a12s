@@ -37,6 +37,15 @@ PRODUCT_COPY_FILES += \
     device/samsung/a12s/configs/init/init.a12s.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.a12s.rc \
     device/samsung/a12s/configs/init/init.a12s.system.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.a12s.system.rc
 
+# Inherit NFC firmware blobs (S3NRN4V for M12 SKUs; inactive on A12s)
+$(call inherit-product-if-exists, vendor/samsung/a12s/a12s-vendor.mk)
+
+# Conditional Galaxy M12/F12 runtime overlays (active only when ro.boot.product.hardware.sku=m12)
+PRODUCT_PACKAGES += \
+    M12FrameworkOverlay \
+    M12SettingsOverlay \
+    M12SettingsProviderOverlay
+
 # Device overlays
 DEVICE_PACKAGE_OVERLAYS += device/samsung/a12s/overlay
 
