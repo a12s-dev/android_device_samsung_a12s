@@ -1,5 +1,5 @@
 diff --git a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
-index 6691aab..d217621 100644
+index 6691aab..89d674a 100644
 --- a/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
 +++ b/N23/core/src/common_v2/Pipes2/ExynosCameraPipeSWMCSC.cpp
 @@ -18,6 +18,12 @@
@@ -272,7 +272,7 @@ index 6381e24..63cbec9 100644
  
  }; /* namespace android */
 diff --git a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
-index a418271..830d0de 100644
+index a418271..f7b4698 100644
 --- a/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 +++ b/N23/hal3/exynos3830/SensorInfos/ExynosCameraSensorInfo.cpp
 @@ -153,6 +153,8 @@ bool m_getSensorGyroSupport(int cameraId)
@@ -327,9 +327,9 @@ index a418271..830d0de 100644
          snprintf(sensorInfo->name, sizeof(sensorInfo->name), "GC02M1");
          break;
      default:
-@@ -605,14 +627,100 @@ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4
-     setUltraWideLensInfo(this);
- };
+@@ -600,19 +622,113 @@ static void setUltraWideLensInfo(struct ExynosCameraSensorInfoBase *info)
+     info->verticalViewAngle = 88.0f;
+ }
  
 +static int A12S_GM2_RAW_OUTPUT_LIST[][SIZE_OF_RESOLUTION] = {
 +    { 4000, 3000, 33331760, SIZE_RATIO_4_3 },
@@ -344,6 +344,19 @@ index a418271..830d0de 100644
 +    { 1600, 1200, 33331760, SIZE_RATIO_4_3 },
 +};
 +
+ ExynosCameraSensor4HA::ExynosCameraSensor4HA(int sensorId) : ExynosCameraSensor4HABase(sensorId)
+ {
+     setUltraWideLensInfo(this);
++    sensitivityRange[MAX] = 1600;
++    exposureTimeRange[MAX] = 500000000L;
++    defaultFpsMin[DEFAULT_FPS_STILL] = 8;
++    maxAnalogSensitivity = 800;
++    rawOutputList = A12S_SR846_RAW_OUTPUT_LIST;
++    rawOutputListMax = sizeof(A12S_SR846_RAW_OUTPUT_LIST) / (sizeof(int) * SIZE_OF_RESOLUTION);
++    supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
++    supportedCapabilities |= (CAPABILITIES_RAW | CAPABILITIES_MANUAL_SENSOR | CAPABILITIES_MANUAL_POST_PROCESSING);
+ };
+ 
  ExynosCameraSensorSR846::ExynosCameraSensorSR846(int sensorId) : ExynosCameraSensor4HABase(sensorId)
  {
      setUltraWideLensInfo(this);
@@ -429,7 +442,7 @@ index a418271..830d0de 100644
  };
  
  ExynosCameraSensorHI1336::ExynosCameraSensorHI1336(int sensorId) : ExynosCameraSensorHI1336Base(sensorId)
-@@ -629,6 +737,18 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
+@@ -629,6 +745,18 @@ ExynosCameraSensorGC02M1::ExynosCameraSensorGC02M1(int sensorId) : ExynosCameraS
      flashAvailable = ANDROID_FLASH_INFO_AVAILABLE_FALSE;
      aeModes = AVAILABLE_AE_MODES_NOFLASH;
      aeModesLength = ARRAY_LENGTH(AVAILABLE_AE_MODES_NOFLASH);
