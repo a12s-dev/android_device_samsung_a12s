@@ -30,6 +30,9 @@ TARGET_SCREEN_WIDTH := 720
 ## A12s has no gyroscope for Quick Tap
 TARGET_SUPPORTS_QUICK_TAP := false
 
+## Disable SurfaceFlinger/window blur (Mali-G52 MP1)
+TARGET_ENABLE_BLUR := false
+
 ## EvolutionX build channel (shown in LINEAGE_VERSION)
 EVO_BUILD_TYPE := Unofficial
 
@@ -46,7 +49,12 @@ PRODUCT_SYSTEM_PROPERTIES += \
     dalvik.vm.heapsize=512m \
     dalvik.vm.heaptargetutilization=0.75 \
     dalvik.vm.heapminfree=512k \
-    dalvik.vm.heapmaxfree=8m
+    dalvik.vm.heapmaxfree=8m \
+    ro.surface_flinger.supports_background_blur=0 \
+    ro.sf.blurs_are_expensive=1 \
+    persist.sys.sf.disable_blurs=1 \
+    ro.launcher.blur.appLaunch=0 \
+    ro.launcher.depth.widget=false
 
 PRODUCT_NAME := lineage_a12s
 PRODUCT_BRAND := samsung
