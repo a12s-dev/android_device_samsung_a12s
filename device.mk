@@ -40,6 +40,9 @@ PRODUCT_COPY_FILES += \
 # Inherit NFC firmware blobs (S3NRN4V for M12 SKUs; inactive on A12s)
 $(call inherit-product-if-exists, vendor/samsung/a12s/a12s-vendor.mk)
 
+# Soong namespaces
+PRODUCT_SOONG_NAMESPACES += device/samsung/a12s
+
 # Conditional Galaxy M12/F12 runtime overlays (active per ro.boot.product.vendor.sku)
 PRODUCT_PACKAGES += \
     M12FrameworkOverlay \
