@@ -5,7 +5,7 @@
 
 DEVICE_PATH := device/samsung/a12s/m12
 
-# Device-specific init scripts and powerhint (reuse a12s board files; must
+# Device-specific init scripts and mixer (reuse a12s board files; must
 # precede the a12s-common inherit so these override common copies).
 PRODUCT_COPY_FILES += \
     device/samsung/a12s/configs/init/cass.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/cass.rc \
@@ -13,7 +13,6 @@ PRODUCT_COPY_FILES += \
     device/samsung/a12s/configs/init/teegris.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/teegris.rc \
     device/samsung/a12s/configs/init/teegris_v4.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/teegris_v4.rc \
     device/samsung/a12s/configs/init/vaultkeeper_common.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vaultkeeper_common.rc \
-    device/samsung/a12s/configs/power/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json \
     $(DEVICE_PATH)/configs/audio/mixer_paths.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths.xml
 
 # KeyMint software service (hardware TEE keymaster 4.0 is disabled, same as a12s)
