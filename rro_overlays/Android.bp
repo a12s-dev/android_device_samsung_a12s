@@ -27,3 +27,27 @@ runtime_resource_overlay {
     sdk_version: "current",
     vendor: true,
 }
+
+runtime_resource_overlay {
+    name: "F12FrameworkOverlay",
+    manifest: "F12FrameworkOverlay/AndroidManifest.xml",
+    resource_dirs: ["M12FrameworkOverlay/res"],
+    sdk_version: "current",
+    vendor: true,
+}
+
+runtime_resource_overlay {
+    name: "F12SettingsOverlay",
+    manifest: "F12SettingsOverlay/AndroidManifest.xml",
+    resource_dirs: ["M12SettingsOverlay/res"],
+    sdk_version: "current",
+    vendor: true,
+}
+
+runtime_resource_overlay {
+    name: "F12SettingsProviderOverlay",
+    manifest: "F12SettingsProviderOverlay/AndroidManifest.xml",
+    resource_dirs: ["F12SettingsProviderOverlay/res"],
+    sdk_version: "current",
+    vendor: true,
+}

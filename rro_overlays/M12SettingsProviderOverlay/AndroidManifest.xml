@@ -6,7 +6,7 @@
     <overlay
         android:isStatic="true"
         android:priority="800"
-        android:requiredSystemPropertyName="ro.boot.product.hardware.sku"
+        android:requiredSystemPropertyName="ro.boot.product.vendor.sku"
         android:requiredSystemPropertyValue="m12"
         android:targetPackage="com.android.providers.settings" />
 </manifest>
