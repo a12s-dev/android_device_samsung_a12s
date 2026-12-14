@@ -1555,7 +1555,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/aperture/camera/BurstPhotoProcessor.kt
-@@ -0,0 +1,541 @@
+@@ -0,0 +1,542 @@
 +/*
 + * SPDX-FileCopyrightText: The LineageOS Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -2074,6 +2074,7 @@ index 0000000..1111111
 +        val marginY = minDim * 0.035f
 +
 +        val modelLabel = when {
++            Build.MODEL.contains("F127", ignoreCase = true) -> "Galaxy F12"
 +            Build.MODEL.contains("M127", ignoreCase = true) -> "Galaxy M12"
 +            Build.MODEL.contains("A127", ignoreCase = true) -> "Galaxy A12s"
 +            else -> Build.MODEL
