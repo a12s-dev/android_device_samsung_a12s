@@ -47,9 +47,8 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/vendor
 ## - Keep pure gralloc4 handles (BOARD_USES_EXYNOS_GRALLOC_VERSION=4 from
 ##   BoardConfig850.mk): the stock A12s libGLES_mali.so requires this layout
 ##   for camera/HWC, so do NOT enable the v3-compat handle.
-## - Do NOT force TARGET_USES_VULKAN=false: letting it default to true (like the
-##   working a21s) enables Vulkan HWUI for app/SystemUI rendering, which is what
-##   makes recents/QS/lockscreen blur and animations keep up with OneUI.
+## - Keep TARGET_USES_VULKAN := false: the stock r38p1-01bet0 libGLES_mali.so
+##   hangs boot under Vulkan RenderEngine/HWUI, so rendering stays on GLES.
 TARGET_USES_VULKAN := false
 BOARD_GRALLOC4_LEGACY_V3_HANDLE := false
 $(call soong_config_set_bool,arm_gralloc,gralloc3_compat_handle,false)
