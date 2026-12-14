@@ -12,3 +12,7 @@ ro.surface_flinger.use_content_detection_for_refresh_rate=true
 
 ## NFC chip (stock M12)
 ro.vendor.nfc.feature.chipname=SLSI
+debug.sf.high_fps_late_sf_duration=7500000
+debug.sf.high_fps_late_app_duration=11100000
+debug.sf.high_fps_early_sf_duration=9500000
+debug.sf.high_fps_early_app_duration=11100000
