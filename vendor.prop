@@ -66,5 +66,5 @@ ro.lmk.thrashing_limit_decay=25
 ro.lmk.swap_free_low_percentage=15
 ro.lmk.swap_util_max=90
 
-## NFC chip (stock A12s)
-ro.vendor.nfc.feature.chipname=NXP_SN100U
+## NFC chip (stock A12s fallback when init_exynos3830 leaves it unset)
+ro.vendor.nfc.feature.chipname?=NXP_SN100U
