@@ -251,22 +251,22 @@ index 6381e24..63cbec9 100644
      ExynosCameraPipe       *m_gscPipes[MAX_NODE];
      camera_device_info_t   *m_deviceInfo;
 +#if defined(__aarch64__)
-+    void                   *m_tdnrLib;
-+    void                   *m_tdnrHandle;
-+    bool                    m_tdnrReady;
-+    void                   *m_tdnrY;
-+    void                   *m_tdnrUV;
-+    size_t                  m_tdnrYSize;
-+    size_t                  m_tdnrUVSize;
-+    int                     m_tdnrLogCount;
-+    uint32_t                m_tdnrFrameLog;
-+    int                   (*m_tdnrCreate)(void **, char *);
-+    int                   (*m_tdnrInit)(void *);
-+    int                   (*m_tdnrDeinit)(void *);
-+    int                   (*m_tdnrLoadTuning)(void *, int, int, int);
-+    int                   (*m_tdnrReleaseTuning)(void *);
-+    int                   (*m_tdnrCheckSkip)(void *, int);
-+    int                   (*m_tdnrProcess)(void *, void *, void *, int, int, int, int);
++    void                   *m_tdnrLib = NULL;
++    void                   *m_tdnrHandle = NULL;
++    bool                    m_tdnrReady = false;
++    void                   *m_tdnrY = NULL;
++    void                   *m_tdnrUV = NULL;
++    size_t                  m_tdnrYSize = 0;
++    size_t                  m_tdnrUVSize = 0;
++    int                     m_tdnrLogCount = 0;
++    uint32_t                m_tdnrFrameLog = 0;
++    int                   (*m_tdnrCreate)(void **, char *) = NULL;
++    int                   (*m_tdnrInit)(void *) = NULL;
++    int                   (*m_tdnrDeinit)(void *) = NULL;
++    int                   (*m_tdnrLoadTuning)(void *, int, int, int) = NULL;
++    int                   (*m_tdnrReleaseTuning)(void *) = NULL;
++    int                   (*m_tdnrCheckSkip)(void *, int) = NULL;
++    int                   (*m_tdnrProcess)(void *, void *, void *, int, int, int, int) = NULL;
 +#endif
  };
  

@@ -1,0 +1,29 @@
+//
+// Copyright (C) 2026 The LineageOS Project
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+
+runtime_resource_overlay {
+    name: "M12FrameworkOverlay",
+    manifest: "M12FrameworkOverlay/AndroidManifest.xml",
+    resource_dirs: ["M12FrameworkOverlay/res"],
+    sdk_version: "current",
+    vendor: true,
+}
+
+runtime_resource_overlay {
+    name: "M12SettingsOverlay",
+    manifest: "M12SettingsOverlay/AndroidManifest.xml",
+    resource_dirs: ["M12SettingsOverlay/res"],
+    sdk_version: "current",
+    vendor: true,
+}
+
+runtime_resource_overlay {
+    name: "M12SettingsProviderOverlay",
+    manifest: "M12SettingsProviderOverlay/AndroidManifest.xml",
+    resource_dirs: ["M12SettingsProviderOverlay/res"],
+    sdk_version: "current",
+    vendor: true,
+}

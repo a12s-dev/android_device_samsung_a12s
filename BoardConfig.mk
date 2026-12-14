@@ -23,7 +23,7 @@ include device/samsung/a12s-common/BoardConfigCommon.mk
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/configs/vintf/manifest.xml
 
 ## Assert
-TARGET_OTA_ASSERT_DEVICE := a12s
+TARGET_OTA_ASSERT_DEVICE := a12s,a12snsxx,a12sdd,m12,m12nsxx,m12dd,f12
 TARGET_RELEASETOOLS_EXTENSIONS := $(DEVICE_PATH)/releasetools
 
 ## Kernel

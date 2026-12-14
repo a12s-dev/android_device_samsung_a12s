@@ -61,9 +61,32 @@ def OTA_Assertions(info):
 def PrintInfo(info, dest):
   info.script.Print("Patching {} image unconditionally...".format(dest.split('/')[-1]))
 
+def AddUnifiedDtbo(info, dest):
+  a12s_data = info.input_zip.read("IMAGES/dtbo.img")
+  m12_data = None
+  for candidate in ("RADIO/dtbo_m12.img", "IMAGES/dtbo_m12.img"):
+    if candidate in info.input_zip.namelist():
+      m12_data = info.input_zip.read(candidate)
+      break
+
+  if m12_data is not None:
+    common.ZipWriteStr(info.output_zip, "dtbo_a12s.img", a12s_data)
+    common.ZipWriteStr(info.output_zip, "dtbo_m12.img", m12_data)
+    info.script.AppendExtra(
+        'ifelse(is_substring("M127", getprop("ro.boot.bootloader")) || '
+        'is_substring("F127", getprop("ro.boot.bootloader")), '
+        'ui_print("Detected Galaxy M12/F12 - patching M12 dtbo...") && '
+        'package_extract_file("dtbo_m12.img", "%s"), '
+        'ui_print("Detected Galaxy A12s - patching A12s dtbo...") && '
+        'package_extract_file("dtbo_a12s.img", "%s"));' % (dest, dest)
+    )
+  else:
+    common.ZipWriteStr(info.output_zip, "dtbo.img", a12s_data)
+    info.script.AppendExtra('package_extract_file("dtbo.img", "%s");' % dest)
+
 def OTA_InstallEnd(info):
   PrintInfo(info, "/dev/block/by-name/dtbo")
-  AddImage(info, "dtbo.img", "/dev/block/by-name/dtbo")
+  AddUnifiedDtbo(info, "/dev/block/by-name/dtbo")
   PrintInfo(info, "/dev/block/by-name/vbmeta")
   AddPrebuiltVbmeta(info, "/dev/block/by-name/vbmeta")
   return
