@@ -19,7 +19,7 @@ TARGET_SCREEN_HEIGHT := 1600
 TARGET_SCREEN_WIDTH := 720
 
 ## Kernel (same unified kernel as a12s; M12 support compiled in)
-TARGET_KERNEL_CONFIG := exynos850-a12snsxx_defconfig muru_common.config muru_perf.config
+TARGET_KERNEL_CONFIG := exynos850-a12snsxx_defconfig
 TARGET_USES_VULKAN := false
 
 ## DTBO (M12-only entries, filenames produced by the kernel dts Makefile)

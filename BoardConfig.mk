@@ -27,7 +27,7 @@ TARGET_OTA_ASSERT_DEVICE := a12s,a12snsxx,a12sdd,m12,m12nsxx,m12dd,f12
 TARGET_RELEASETOOLS_EXTENSIONS := $(DEVICE_PATH)/releasetools
 
 ## Kernel
-TARGET_KERNEL_CONFIG := exynos850-a12snsxx_defconfig muru_common.config muru_perf.config
+TARGET_KERNEL_CONFIG := exynos850-a12snsxx_defconfig
 
 ## Partitions
 BOARD_SUPER_PARTITION_SIZE := 5679087616
