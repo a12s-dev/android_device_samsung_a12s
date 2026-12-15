@@ -1,0 +1,17 @@
+diff --git a/strings.cpp b/strings.cpp
+index a776d22..4a6fc8c 100644
+--- a/strings.cpp
++++ b/strings.cpp
+@@ -76,6 +76,12 @@ template std::string Trim(const std::string&&);
+ template std::string Trim(std::string_view&);
+ template std::string Trim(std::string_view&&);
+ 
++// Compatibility symbol for prebuilt vendor blobs compiled against the legacy
++// non-template android::base::Trim(const std::string&) API (e.g. Samsung NFC).
++std::string Trim(const std::string& s) {
++  return Trim(std::string_view(s));
++}
++
+ // These cases were measured either to be used during build by more than one binary, or during
+ // runtime as a significant portion of total calls.
+ // Instantiate them to aid compile time and binary size.
