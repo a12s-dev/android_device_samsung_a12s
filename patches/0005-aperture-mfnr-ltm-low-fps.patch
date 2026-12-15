@@ -1447,8 +1447,23 @@ index 286257f..e4ecc47 100644
 +
 +# Keep JNI entrypoints for native computational photography engine
 +-keep class org.lineageos.aperture.camera.ApertureCameraEngine { *; }
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 639a85e..f7526db 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -5,7 +5,9 @@
+ -->
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools"
+-    package="org.lineageos.aperture">
++    package="org.lineageos.aperture"
++    android:versionCode="38"
++    android:versionName="17.1-stock-modes">
+ 
+     <uses-feature android:name="android.hardware.camera.any" />
+     <uses-feature
 diff --git a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
-index 5d3c6fa..1cfa082 100644
+index 5d3c6fa..2ebbe20 100644
 --- a/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 +++ b/app/src/main/java/org/lineageos/aperture/CameraActivity.kt
 @@ -38,6 +38,8 @@ import androidx.activity.enableEdgeToEdge
@@ -1460,25 +1475,55 @@ index 5d3c6fa..1cfa082 100644
  import androidx.camera.camera2.interop.ExperimentalCamera2Interop
  import androidx.camera.core.AspectRatio
  import androidx.camera.core.ExperimentalZeroShutterLag
-@@ -518,7 +520,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -91,6 +93,7 @@ import org.lineageos.aperture.ext.setDistortionCorrectionMode
+ import org.lineageos.aperture.ext.setEdgeMode
+ import org.lineageos.aperture.ext.setFrameRate
+ import org.lineageos.aperture.ext.setHotPixelMode
++import org.lineageos.aperture.ext.setProManualControls
+ import org.lineageos.aperture.ext.setNoiseReductionMode
+ import org.lineageos.aperture.ext.setPadding
+ import org.lineageos.aperture.ext.setShadingMode
+@@ -151,6 +154,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+     // Views
+     private val aspectRatioButton by lazy { findViewById<Button>(R.id.aspectRatioButton) }
++    private val photoResolutionButton by lazy { findViewById<Button>(R.id.photoResolutionButton) }
++    private val proIsoButton by lazy { findViewById<Button>(R.id.proIsoButton) }
++    private val proShutterButton by lazy { findViewById<Button>(R.id.proShutterButton) }
++    private val proWbButton by lazy { findViewById<Button>(R.id.proWbButton) }
+     private val cameraModeSelectorLayout by lazy { findViewById<CameraModeSelectorLayout>(R.id.cameraModeSelectorLayout) }
+     private val capturePreviewLayout by lazy { findViewById<CapturePreviewLayout>(R.id.capturePreviewLayout) }
+     private val countDownView by lazy { findViewById<CountDownView>(R.id.countDownView) }
+@@ -431,6 +438,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+         // Set secondary top bar button callbacks
+         aspectRatioButton.setOnClickListener { viewModel.cyclePhotoAspectRatio() }
++        photoResolutionButton.setOnClickListener { viewModel.togglePhotoHighResolution() }
++        proIsoButton.setOnClickListener { viewModel.cycleProIso() }
++        proShutterButton.setOnClickListener { viewModel.cycleProShutter() }
++        proWbButton.setOnClickListener { viewModel.cycleProWb() }
+         videoQualityButton.setOnClickListener { viewModel.cycleVideoQuality() }
+         videoFrameRateButton.setOnClickListener { viewModel.cycleVideoFrameRate() }
+         videoDynamicRangeButton.setOnClickListener { viewModel.cycleVideoDynamicRange() }
+@@ -518,7 +529,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          shutterButton.setOnClickListener {
              // Shutter animation
              when (viewModel.cameraMode.value) {
 -                CameraMode.PHOTO -> startShutterAnimation(ShutterAnimation.PhotoCapture)
-+                CameraMode.PHOTO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO, CameraMode.QR -> startShutterAnimation(ShutterAnimation.PhotoCapture)
++                CameraMode.PHOTO, CameraMode.PRO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO, CameraMode.QR -> startShutterAnimation(ShutterAnimation.PhotoCapture)
                  CameraMode.VIDEO -> {
                      if (countDownView.cancelCountDown()) {
                          viewModel.cameraState.value = CameraState.IDLE
-@@ -535,7 +537,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -535,7 +546,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
              startTimerAndRun {
                  when (viewModel.cameraMode.value) {
 -                    CameraMode.PHOTO -> viewModel.takePhoto()
-+                    CameraMode.PHOTO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO, CameraMode.QR -> viewModel.takePhoto()
++                    CameraMode.PHOTO, CameraMode.PRO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO, CameraMode.QR -> viewModel.takePhoto()
                      CameraMode.VIDEO -> viewModel.captureVideo()
                      else -> {}
                  }
-@@ -683,9 +685,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -683,9 +694,9 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
                          is Event.PhotoCaptureStatus.ImageSaved -> {
                              if (!viewModel.inSingleCaptureMode.value) {
@@ -1490,7 +1535,24 @@ index 5d3c6fa..1cfa082 100644
                                      openCapturePreview(it, MediaType.PHOTO)
                                  }
                                  event.photoOutputStream?.use {
-@@ -729,7 +731,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -714,11 +725,14 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+ 
+         launch {
+             viewModel.cameraMode.collectLatest { cameraMode ->
+-                // Hide secondary top bar
+-                secondaryTopBarLayout.isVisible = false
++                // Auto-expand secondary top bar in Pro mode for instant manual access
++                secondaryTopBarLayout.isVisible = cameraMode == CameraMode.PRO
+ 
+                 // Update secondary top bar buttons
+                 aspectRatioButton.isVisible = cameraMode != CameraMode.VIDEO
++                proIsoButton.isVisible = cameraMode == CameraMode.PRO
++                proShutterButton.isVisible = cameraMode == CameraMode.PRO
++                proWbButton.isVisible = cameraMode == CameraMode.PRO
+                 videoQualityButton.isVisible = cameraMode == CameraMode.VIDEO
+                 videoFrameRateButton.isVisible = cameraMode == CameraMode.VIDEO
+                 videoDynamicRangeButton.isVisible = cameraMode == CameraMode.VIDEO
+@@ -729,7 +743,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                  googleLensButton.isVisible = cameraMode == CameraMode.QR && isGoogleLensAvailable
  
                  // Update primary bar buttons
@@ -1499,12 +1561,12 @@ index 5d3c6fa..1cfa082 100644
  
                  // Update camera mode selector
                  cameraModeSelectorLayout.setCurrentCameraMode(cameraMode)
-@@ -739,22 +741,19 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -739,22 +753,19 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
          launch {
              viewModel.cameraModeTransition.collectLatest { (oldCameraMode, newCameraMode) ->
                  when (oldCameraMode) {
 -                    CameraMode.PHOTO -> when (newCameraMode) {
-+                    CameraMode.PHOTO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> when (newCameraMode) {
++                    CameraMode.PHOTO, CameraMode.PRO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> when (newCameraMode) {
                          CameraMode.VIDEO -> startShutterAnimation(ShutterAnimation.PhotoToVideo)
                          else -> startShutterAnimation(ShutterAnimation.InitPhoto)
                      }
@@ -1526,7 +1588,69 @@ index 5d3c6fa..1cfa082 100644
                      }
                  }
              }
-@@ -1606,7 +1605,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -874,6 +885,10 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 // Update secondary bar buttons
+                 timerButton.isEnabled = cameraState == CameraState.IDLE
+                 aspectRatioButton.isEnabled = cameraState == CameraState.IDLE
++                photoResolutionButton.isEnabled = cameraState == CameraState.IDLE
++                proIsoButton.isEnabled = cameraState == CameraState.IDLE
++                proShutterButton.isEnabled = cameraState == CameraState.IDLE
++                proWbButton.isEnabled = cameraState == CameraState.IDLE
+                 effectButton.isEnabled = cameraState == CameraState.IDLE
+                 settingsButton.isEnabled = cameraState == CameraState.IDLE
+ 
+@@ -1167,6 +1182,50 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+             }
+         }
+ 
++        launch {
++            viewModel.cameraConfiguration.collectLatest { cfg ->
++                val photoCfg = cfg as? CameraConfiguration.Photo
++                val hiMp = photoCfg?.camera?.maxHighResolutionMegapixels
++                photoResolutionButton.isVisible = photoCfg != null && hiMp != null
++                if (photoCfg != null && hiMp != null) {
++                    val activeMp = if (photoCfg.enableHighResolution) hiMp else photoCfg.camera.maxStandardMegapixels
++                    photoResolutionButton.text = getString(R.string.photo_resolution_mp, activeMp)
++                }
++            }
++        }
++
++        launch {
++            viewModel.proIso.collectLatest { iso ->
++                proIsoButton.text = iso?.let { getString(R.string.pro_iso_value, it) }
++                    ?: getString(R.string.pro_iso_auto)
++            }
++        }
++
++        launch {
++            viewModel.proExposureTimeNs.collectLatest { ns ->
++                proShutterButton.text = when {
++                    ns == null -> getString(R.string.pro_shutter_auto)
++                    ns >= 1_000_000_000L -> "${ns / 1_000_000_000L}s"
++                    else -> "1/${(1_000_000_000L / ns).coerceAtLeast(1)}s"
++                }
++            }
++        }
++
++        launch {
++            viewModel.proAwbMode.collectLatest { wb ->
++                proWbButton.setText(
++                    when (wb) {
++                        android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_DAYLIGHT -> R.string.pro_wb_daylight
++                        android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT -> R.string.pro_wb_cloudy
++                        android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT -> R.string.pro_wb_tungsten
++                        android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT -> R.string.pro_wb_fluorescent
++                        android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_SHADE -> R.string.pro_wb_shade
++                        else -> R.string.pro_wb_auto
++                    }
++                )
++            }
++        }
++
+         launch {
+             viewModel.photoAspectRatio.collectLatest { photoAspectRatio ->
+                 // Update secondary bar buttons
+@@ -1606,7 +1665,7 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
                      viewModel.cameraExecutor, viewModel.qrImageAnalyzer
                  )
  
@@ -1535,7 +1659,7 @@ index 5d3c6fa..1cfa082 100644
              }
          }
  
-@@ -1643,9 +1642,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+@@ -1643,9 +1702,12 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
  
              // Set Camera2 CaptureRequest options
              camera2CameraControl.setCaptureRequestOptions(CaptureRequestOptions.Builder()
@@ -1550,6 +1674,18 @@ index 5d3c6fa..1cfa082 100644
                          else -> null
                      }
                  )
+@@ -1667,6 +1729,11 @@ open class CameraActivity : AppCompatActivity(R.layout.activity_camera) {
+                 .setColorCorrectionAberrationMode(camera2Options.colorCorrectionAberrationMode)
+                 .setDistortionCorrectionMode(camera2Options.distortionCorrectionMode)
+                 .setHotPixelMode(camera2Options.hotPixelMode)
++                .setProManualControls(
++                    iso = camera2Options.proIso,
++                    exposureTimeNs = camera2Options.proExposureTimeNs,
++                    awbMode = camera2Options.proAwbMode,
++                )
+                 .build()
+             )
+         }
 diff --git a/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt b/app/src/main/java/org/lineageos/aperture/camera/ApertureCameraEngine.kt
 new file mode 100644
 index 0000000..aa1af10
@@ -2162,7 +2298,7 @@ index 0000000..b7f4180
 +    }
 +}
 diff --git a/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt b/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt
-index 4cff361..6aa128a 100644
+index 4cff361..ba2c0f2 100644
 --- a/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt
 +++ b/app/src/main/java/org/lineageos/aperture/ext/CaptureRequestOptionsBuilder.kt
 @@ -35,6 +35,14 @@ fun CaptureRequestOptions.Builder.setFrameRate(
@@ -2180,14 +2316,60 @@ index 4cff361..6aa128a 100644
  @androidx.camera.camera2.interop.ExperimentalCamera2Interop
  fun CaptureRequestOptions.Builder.setVideoStabilizationMode(
      videoStabilizationMode: VideoStabilizationMode?
+@@ -142,3 +150,42 @@ fun CaptureRequestOptions.Builder.setHotPixelMode(
+         null -> null
+     }
+ )
++
++
++@androidx.camera.camera2.interop.ExperimentalCamera2Interop
++fun CaptureRequestOptions.Builder.setProManualControls(
++    iso: Int?,
++    exposureTimeNs: Long?,
++    awbMode: Int?,
++): CaptureRequestOptions.Builder {
++    if (iso != null || exposureTimeNs != null) {
++        setCaptureRequestOption(
++            CaptureRequest.CONTROL_AE_MODE,
++            CameraMetadata.CONTROL_AE_MODE_OFF,
++        )
++        setCaptureRequestOption(
++            CaptureRequest.SENSOR_SENSITIVITY,
++            iso ?: 200,
++        )
++        setCaptureRequestOption(
++            CaptureRequest.SENSOR_EXPOSURE_TIME,
++            exposureTimeNs ?: 16_666_667L,
++        )
++    } else {
++        setCaptureRequestOption(
++            CaptureRequest.CONTROL_AE_MODE,
++            CameraMetadata.CONTROL_AE_MODE_ON,
++        )
++        clearCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY)
++        clearCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME)
++    }
++    if (awbMode != null) {
++        setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, awbMode)
++    } else {
++        setCaptureRequestOption(
++            CaptureRequest.CONTROL_AWB_MODE,
++            CameraMetadata.CONTROL_AWB_MODE_AUTO,
++        )
++    }
++    return this
++}
 diff --git a/app/src/main/java/org/lineageos/aperture/models/Camera.kt b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
-index 0847e6f..7875bdf 100644
+index 0847e6f..cf64fff 100644
 --- a/app/src/main/java/org/lineageos/aperture/models/Camera.kt
 +++ b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
-@@ -84,6 +84,26 @@ class Camera private constructor(
+@@ -84,9 +84,63 @@ class Camera private constructor(
          }
      }
  
+-    private val supportedVideoFrameRates = cameraInfo.supportedFrameRateRanges.mapNotNull {
+-        FrameRate.fromRange(it.toClosedRange())
+-    }.toSet()
 +    val supportedAeFpsRanges: List<android.util.Range<Int>> =
 +        cameraInfo.supportedFrameRateRanges.toList()
 +
@@ -2208,14 +2390,71 @@ index 0847e6f..7875bdf 100644
 +                .minByOrNull { it.lower }
 +    }
 +
-     private val supportedVideoFrameRates = cameraInfo.supportedFrameRateRanges.mapNotNull {
-         FrameRate.fromRange(it.toClosedRange())
-     }.toSet()
++    val maxStandardMegapixels: Int = run {
++        val map = camera2CameraInfo.getCameraCharacteristic(
++            CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
++        )
++        val maxPixels = map?.getOutputSizes(android.graphics.ImageFormat.JPEG)
++            ?.maxOfOrNull { it.width.toLong() * it.height.toLong() } ?: 0L
++        ((maxPixels + 500_000L) / 1_000_000L).toInt().coerceAtLeast(1)
++    }
++
++    val maxHighResolutionMegapixels: Int? = run {
++        val map = camera2CameraInfo.getCameraCharacteristic(
++            CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
++        )
++        val maxHiPixels = map?.getHighResolutionOutputSizes(android.graphics.ImageFormat.JPEG)
++            ?.maxOfOrNull { it.width.toLong() * it.height.toLong() } ?: 0L
++        val hiMp = ((maxHiPixels + 500_000L) / 1_000_000L).toInt()
++        if (hiMp > maxStandardMegapixels) hiMp else null
++    }
++
++    val supportedIsoRange: android.util.Range<Int>? = camera2CameraInfo.getCameraCharacteristic(
++        CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE
++    )
++
++    val supportedExposureTimeRange: android.util.Range<Long>? = camera2CameraInfo.getCameraCharacteristic(
++        CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE
++    )
++
++    val supportedAwbModes: IntArray = camera2CameraInfo.getCameraCharacteristic(
++        CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES
++    ) ?: IntArray(0)
++
++    private val supportedVideoFrameRates = buildSet {
++        cameraInfo.supportedFrameRateRanges.forEach { range ->
++            FrameRate.fromRange(range.toClosedRange())?.let { add(it) }
++            FrameRate.fromValue(range.upper)?.let { add(it) }
++        }
++    }
+ 
+     private val videoCapabilities = Recorder.getVideoCapabilities(cameraInfo)
+ 
 diff --git a/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt b/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt
-index f9bfe1d..c4101aa 100644
+index f9bfe1d..f2a3aed 100644
 --- a/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt
 +++ b/app/src/main/java/org/lineageos/aperture/models/CameraConfiguration.kt
-@@ -84,9 +84,8 @@ sealed interface CameraConfiguration {
+@@ -31,6 +31,9 @@ sealed interface CameraConfiguration {
+         val colorCorrectionAberrationMode: ColorCorrectionAberrationMode?,
+         val distortionCorrectionMode: DistortionCorrectionMode?,
+         val hotPixelMode: HotPixelMode?,
++        val proIso: Int? = null,
++        val proExposureTimeNs: Long? = null,
++        val proAwbMode: Int? = null,
+     ) {
+         companion object {
+             /**
+@@ -43,6 +46,9 @@ sealed interface CameraConfiguration {
+                 colorCorrectionAberrationMode = null,
+                 distortionCorrectionMode = null,
+                 hotPixelMode = null,
++                proIso = null,
++                proExposureTimeNs = null,
++                proAwbMode = null,
+             )
+         }
+     }
+@@ -84,9 +90,8 @@ sealed interface CameraConfiguration {
          val photoAspectRatio: Int,
          val enableHighResolution: Boolean,
          val photoOutputFormat: PhotoOutputFormat,
@@ -2228,13 +2467,21 @@ index f9bfe1d..c4101aa 100644
      /**
       * Video mode configuration.
 diff --git a/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt b/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt
-index 1197537..fa0f885 100644
+index 1197537..3dc283b 100644
 --- a/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt
 +++ b/app/src/main/java/org/lineageos/aperture/models/CameraMode.kt
-@@ -16,6 +16,38 @@ enum class CameraMode(
+@@ -16,6 +16,46 @@ enum class CameraMode(
              FlashMode.SCREEN,
          ),
      ),
++    PRO(
++        setOf(
++            FlashMode.OFF,
++            FlashMode.AUTO,
++            FlashMode.ON,
++            FlashMode.SCREEN,
++        ),
++    ),
 +    PORTRAIT(
 +        setOf(
 +            FlashMode.OFF,
@@ -2270,7 +2517,7 @@ index 1197537..fa0f885 100644
      VIDEO(
          setOf(
              FlashMode.OFF,
-@@ -27,5 +59,8 @@ enum class CameraMode(
+@@ -27,5 +67,8 @@ enum class CameraMode(
              FlashMode.OFF,
              FlashMode.TORCH,
          ),
@@ -2278,7 +2525,7 @@ index 1197537..fa0f885 100644
 +    );
 +
 +    val isPhotoLike: Boolean
-+        get() = this == PHOTO || this == PORTRAIT || this == NIGHT || this == FOOD || this == MACRO
++        get() = this == PHOTO || this == PRO || this == PORTRAIT || this == NIGHT || this == FOOD || this == MACRO
  }
 diff --git a/app/src/main/java/org/lineageos/aperture/models/Event.kt b/app/src/main/java/org/lineageos/aperture/models/Event.kt
 index 1cf881f..9e88d81 100644
@@ -2302,14 +2549,27 @@ index 1cf881f..9e88d81 100644
              val photoOutputStream: ByteArrayOutputStream?,
          ) : PhotoCaptureStatus
  
+diff --git a/app/src/main/java/org/lineageos/aperture/models/FrameRate.kt b/app/src/main/java/org/lineageos/aperture/models/FrameRate.kt
+index 898aa9a..03fedfb 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/FrameRate.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/FrameRate.kt
+@@ -6,6 +6,7 @@
+ package org.lineageos.aperture.models
+ 
+ enum class FrameRate(val value: Int) {
++    FPS_15(15),
+     FPS_24(24),
+     FPS_30(30),
+     FPS_60(60),
 diff --git a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
-index 0d249b8..517836b 100644
+index 0d249b8..99ca48b 100644
 --- a/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
 +++ b/app/src/main/java/org/lineageos/aperture/repositories/PreferencesRepository.kt
-@@ -89,6 +89,10 @@ class PreferencesRepository(
+@@ -89,6 +89,11 @@ class PreferencesRepository(
          enumMapper = {
              when (it) {
                  CameraMode.PHOTO -> "photo"
++                CameraMode.PRO -> "pro"
 +                CameraMode.PORTRAIT -> "portrait"
 +                CameraMode.NIGHT -> "night"
 +                CameraMode.FOOD -> "food"
@@ -2317,7 +2577,19 @@ index 0d249b8..517836b 100644
                  CameraMode.VIDEO -> "video"
                  CameraMode.QR -> "qr"
              }
-@@ -309,9 +313,37 @@ class PreferencesRepository(
+@@ -257,6 +262,11 @@ class PreferencesRepository(
+     /**
+      * Desired [AspectRatio] for photos.
+      */
++    val photoHighResolution = primitivePreference(
++        key = "photo_high_resolution",
++        defaultValue = false,
++    ).asPreferenceHolder()
++
+     val photoAspectRatio = enumPreference<Int, String>(
+         key = "aspect_ratio",
+         defaultValue = AspectRatio.RATIO_4_3,
+@@ -309,9 +319,37 @@ class PreferencesRepository(
      /**
       * Desired [EdgeMode].
       */
@@ -2356,7 +2628,7 @@ index 0d249b8..517836b 100644
          enumMapper = { it: EdgeMode? ->
              when (it) {
                  null -> "default"
-@@ -328,7 +360,7 @@ class PreferencesRepository(
+@@ -328,7 +366,7 @@ class PreferencesRepository(
       */
      val noiseReductionMode = enumPreference(
          key = "noise_reduction_mode",
@@ -2366,7 +2638,7 @@ index 0d249b8..517836b 100644
              when (it) {
                  null -> "default"
 diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
-index a32f3df..acc3996 100644
+index a32f3df..9e839dc 100644
 --- a/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
 +++ b/app/src/main/java/org/lineageos/aperture/ui/views/CameraModeSelectorLayout.kt
 @@ -10,6 +10,7 @@ import android.content.Context
@@ -2385,10 +2657,11 @@ index a32f3df..acc3996 100644
      private val cameraModeButtonsLinearLayout by lazy { findViewById<LinearLayout>(R.id.cameraModeButtonsLinearLayout) }
      private val cameraModeHighlightButton by lazy { findViewById<MaterialButton>(R.id.cameraModeHighlightButton) }
      private val videoDurationButton by lazy { findViewById<MaterialButton>(R.id.videoDurationButton) }
-@@ -52,6 +54,10 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+@@ -52,6 +54,11 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
                  setText(
                      when (cameraMode) {
                          CameraMode.PHOTO -> R.string.camera_mode_photo
++                        CameraMode.PRO -> R.string.camera_mode_pro
 +                        CameraMode.PORTRAIT -> R.string.camera_mode_portrait
 +                        CameraMode.NIGHT -> R.string.camera_mode_night
 +                        CameraMode.FOOD -> R.string.camera_mode_food
@@ -2396,7 +2669,7 @@ index a32f3df..acc3996 100644
                          CameraMode.VIDEO -> R.string.camera_mode_video
                          CameraMode.QR -> R.string.camera_mode_qr
                      }
-@@ -90,6 +96,9 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
+@@ -90,6 +97,9 @@ class CameraModeSelectorLayout @JvmOverloads constructor(
                      cameraModeHighlightButton.width = valueAnimator.animatedValue as Int
                  }
              }.start()
@@ -2407,10 +2680,18 @@ index a32f3df..acc3996 100644
      }
  
 diff --git a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
-index 2fc11c2..8f0149e 100644
+index 2fc11c2..d686d1c 100644
 --- a/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
 +++ b/app/src/main/java/org/lineageos/aperture/viewmodels/CameraViewModel.kt
-@@ -68,6 +68,8 @@ import org.lineageos.aperture.ext.nextPowerOfTwo
+@@ -39,6 +39,7 @@ import kotlinx.coroutines.channels.awaitClose
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.MutableSharedFlow
+ import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
+ import kotlinx.coroutines.flow.asSharedFlow
+ import kotlinx.coroutines.flow.callbackFlow
+@@ -68,6 +69,8 @@ import org.lineageos.aperture.ext.nextPowerOfTwo
  import org.lineageos.aperture.ext.previous
  import org.lineageos.aperture.ext.previousPowerOfTwo
  import org.lineageos.aperture.ext.thermalStatusFlow
@@ -2419,16 +2700,24 @@ index 2fc11c2..8f0149e 100644
  import org.lineageos.aperture.models.Camera
  import org.lineageos.aperture.models.CameraConfiguration
  import org.lineageos.aperture.models.CameraFacing
-@@ -359,7 +361,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -78,6 +81,7 @@ import org.lineageos.aperture.models.DistortionCorrectionMode
+ import org.lineageos.aperture.models.EdgeMode
+ import org.lineageos.aperture.models.Event
+ import org.lineageos.aperture.models.FlashMode
++import org.lineageos.aperture.models.FrameRate
+ import org.lineageos.aperture.models.GridMode
+ import org.lineageos.aperture.models.HardwareKey
+ import org.lineageos.aperture.models.HotPixelMode
+@@ -359,7 +363,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
          qrFlashMode,
      ) { cameraConfiguration, photoFlashMode, videoFlashMode, qrFlashMode ->
          when (cameraConfiguration.cameraMode) {
 -            CameraMode.PHOTO -> photoFlashMode
-+            CameraMode.PHOTO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> photoFlashMode
++            CameraMode.PHOTO, CameraMode.PRO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> photoFlashMode
              CameraMode.VIDEO -> videoFlashMode
              CameraMode.QR -> qrFlashMode
          }
-@@ -383,7 +385,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -383,7 +387,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
          val flashMode = wantedFlashMode.takeIf { it in supportedFlashModes } ?: FlashMode.OFF
  
          val shouldForceTorch = forceTorch
@@ -2437,7 +2726,7 @@ index 2fc11c2..8f0149e 100644
                  && FlashMode.TORCH in cameraConfiguration.camera.supportedFlashModes
  
          when (shouldForceTorch) {
-@@ -669,7 +671,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -669,7 +673,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
          cameraMode,
          photoCaptureMode,
      ) { cameraConfiguration, cameraMode, photoCaptureMode ->
@@ -2446,7 +2735,16 @@ index 2fc11c2..8f0149e 100644
                  photoCaptureMode != ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG &&
                  cameraConfiguration.camera.supportedExtensionModes.size > 1
      }
-@@ -1108,7 +1110,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -735,7 +739,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+                     cameraConfiguration.videoQuality
+                 ] ?: error("Video quality not supported")
+ 
+-                videoQualityInfo.supportedFrameRates.size > 1
++                videoQualityInfo.supportedFrameRates.isNotEmpty()
+             }
+ 
+             else -> false
+@@ -1108,7 +1112,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
  
                  emitEvent(
                      Event.PhotoCaptureStatus.ImageSaved(
@@ -2455,7 +2753,7 @@ index 2fc11c2..8f0149e 100644
                          photoOutputStream,
                      )
                  )
-@@ -1147,11 +1149,72 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -1147,11 +1151,72 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
                  )
              }
  
@@ -2533,7 +2831,7 @@ index 2fc11c2..8f0149e 100644
          }
      }
  
-@@ -1316,7 +1379,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -1316,7 +1381,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
          val cameraConfiguration = _cameraConfiguration.value ?: return false
  
          // Long-press is supported only on photo mode and if torch mode is available
@@ -2542,32 +2840,196 @@ index 2fc11c2..8f0149e 100644
                  && cameraConfiguration.camera.supportedFlashModes.contains(FlashMode.TORCH)
          if (forceTorch && !forceTorchAvailable) {
              this.forceTorch.value = false
-@@ -1337,7 +1400,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -1337,7 +1402,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
  
                  false -> supportedFlashModes.value.toList().next(flashMode.value)?.let {
                      when (cameraConfiguration.cameraMode) {
 -                        CameraMode.PHOTO -> preferencesRepository.photoFlashMode.value = it
-+                        CameraMode.PHOTO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> preferencesRepository.photoFlashMode.value = it
++                        CameraMode.PHOTO, CameraMode.PRO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> preferencesRepository.photoFlashMode.value = it
                          CameraMode.VIDEO -> preferencesRepository.videoFlashMode.value = it
                          CameraMode.QR -> qrFlashMode.value = it
                      }
-@@ -1646,7 +1709,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -1400,6 +1465,98 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+             )
+         }
+ 
++    private val _proIso = MutableStateFlow<Int?>(null)
++    val proIso = _proIso.asStateFlow()
++
++    private val _proExposureTimeNs = MutableStateFlow<Long?>(null)
++    val proExposureTimeNs = _proExposureTimeNs.asStateFlow()
++
++    private val _proAwbMode = MutableStateFlow<Int?>(null)
++    val proAwbMode = _proAwbMode.asStateFlow()
++
++    @OptIn(ExperimentalCoroutinesApi::class)
++    val photoHighResolution = cameraConfiguration
++        .mapLatest { cfg ->
++            when (cfg) {
++                is CameraConfiguration.Photo -> cfg.enableHighResolution
++                else -> preferencesRepository.photoHighResolution.value
++            }
++        }
++        .flowOn(Dispatchers.IO)
++        .stateIn(
++            scope = viewModelScope,
++            started = SharingStarted.WhileSubscribed(),
++            initialValue = preferencesRepository.photoHighResolution.value,
++        )
++
++    fun togglePhotoHighResolution() =
++        updateConfiguration<CameraConfiguration.Photo> { cfg ->
++            if (cfg.camera.maxHighResolutionMegapixels == null) return@updateConfiguration cfg
++            val newHiRes = !cfg.enableHighResolution
++            preferencesRepository.photoHighResolution.value = newHiRes
++            cfg.copy(enableHighResolution = newHiRes)
++        }
++
++    fun cycleProIso() =
++        updateConfiguration<CameraConfiguration.Photo> { cfg ->
++            val range = cfg.camera.supportedIsoRange
++            val presets = listOf(100, 200, 400, 800, 1600).filter {
++                range == null || range.contains(it)
++            }
++            val options: List<Int?> = listOf(null) + presets
++            val next = options[(options.indexOf(_proIso.value) + 1) % options.size]
++            _proIso.value = next
++            cfg.copy(
++                camera2Options = cfg.camera2Options.copy(
++                    proIso = next,
++                ),
++            )
++        }
++
++    fun cycleProShutter() =
++        updateConfiguration<CameraConfiguration.Photo> { cfg ->
++            val range = cfg.camera.supportedExposureTimeRange
++            val presets = listOf(
++                1_000_000L,     // 1/1000s
++                2_000_000L,     // 1/500s
++                4_000_000L,     // 1/250s
++                8_000_000L,     // 1/125s
++                16_666_667L,    // 1/60s
++                33_333_333L,    // 1/30s
++                66_666_667L,    // 1/15s
++                250_000_000L,   // 1/4s
++                1_000_000_000L, // 1s
++            ).filter { range == null || range.contains(it) }
++            val options: List<Long?> = listOf(null) + presets
++            val next = options[(options.indexOf(_proExposureTimeNs.value) + 1) % options.size]
++            _proExposureTimeNs.value = next
++            cfg.copy(
++                camera2Options = cfg.camera2Options.copy(
++                    proExposureTimeNs = next,
++                ),
++            )
++        }
++
++    fun cycleProWb() =
++        updateConfiguration<CameraConfiguration.Photo> { cfg ->
++            val supported = cfg.camera.supportedAwbModes
++            val presets = listOf(
++                android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_DAYLIGHT,
++                android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT,
++                android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT,
++                android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT,
++                android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_SHADE,
++            ).filter { supported.isEmpty() || supported.contains(it) }
++            val options: List<Int?> = listOf(null) + presets
++            val next = options[(options.indexOf(_proAwbMode.value) + 1) % options.size]
++            _proAwbMode.value = next
++            cfg.copy(
++                camera2Options = cfg.camera2Options.copy(
++                    proAwbMode = next,
++                ),
++            )
++        }
++
+     /**
+      * Cycle the photo aspect ratio.
+      */
+@@ -1467,9 +1624,10 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+                 "Camera ${cameraConfiguration.camera.cameraId} does not support video quality ${cameraConfiguration.videoQuality}"
+             )
+ 
+-            val videoFrameRate = videoQualityInfo.supportedFrameRates.toList().sorted().next(
+-                cameraConfiguration.videoFrameRate
+-            )
++            val availableFrameRates: List<FrameRate?> =
++                listOf(null) + videoQualityInfo.supportedFrameRates.toList().sorted()
++            val currentIdx = availableFrameRates.indexOf(cameraConfiguration.videoFrameRate)
++            val videoFrameRate = availableFrameRates[(currentIdx + 1) % availableFrameRates.size]
+ 
+             preferencesRepository.videoFrameRate.value = videoFrameRate
+ 
+@@ -1646,7 +1804,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
          camera: Camera,
          cameraMode: CameraMode,
      ) = when (cameraMode) {
 -        CameraMode.PHOTO -> {
-+        CameraMode.PHOTO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> {
++        CameraMode.PHOTO, CameraMode.PRO, CameraMode.PORTRAIT, CameraMode.NIGHT, CameraMode.FOOD, CameraMode.MACRO -> {
              // Enable ZSL when requested by the user and supported by the camera
              val photoCaptureMode = when (
                  val photoCaptureMode = preferencesRepository.photoCaptureMode.value
-@@ -1692,6 +1755,7 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+@@ -1687,11 +1845,17 @@ class CameraViewModel(application: Application) : ApertureViewModel(application)
+             CameraConfiguration.Photo(
+                 camera = camera,
+                 extensionMode = preferencesRepository.photoEffect.value,
+-                camera2Options = buildPhotoCamera2Options(camera, photoCaptureMode),
++                camera2Options = buildPhotoCamera2Options(camera, photoCaptureMode).copy(
++                    proIso = if (cameraMode == CameraMode.PRO) _proIso.value else null,
++                    proExposureTimeNs = if (cameraMode == CameraMode.PRO) _proExposureTimeNs.value else null,
++                    proAwbMode = if (cameraMode == CameraMode.PRO) _proAwbMode.value else null,
++                ),
+                 photoCaptureMode = photoCaptureMode,
                  photoAspectRatio = preferencesRepository.photoAspectRatio.value,
-                 enableHighResolution = overlaysRepository.enableHighResolution,
+-                enableHighResolution = overlaysRepository.enableHighResolution,
++                enableHighResolution = camera.maxHighResolutionMegapixels != null &&
++                    (preferencesRepository.photoHighResolution.value || overlaysRepository.enableHighResolution),
                  photoOutputFormat = photoOutputFormat,
 +                cameraMode = cameraMode,
              )
          }
  
+diff --git a/app/src/main/res/layout/activity_camera.xml b/app/src/main/res/layout/activity_camera.xml
+index d5f291f..11da9bb 100644
+--- a/app/src/main/res/layout/activity_camera.xml
++++ b/app/src/main/res/layout/activity_camera.xml
+@@ -148,6 +148,34 @@
+                 android:drawableTop="@drawable/ic_aspect_ratio"
+                 android:text="@string/aspect_ratio_4_3" />
+ 
++            <Button
++                android:id="@+id/photoResolutionButton"
++                style="@style/Theme.Aperture.Camera.SecondaryTopBarButton"
++                android:drawableTop="@drawable/ic_hd"
++                android:text="12 MP"
++                android:visibility="gone" />
++
++            <Button
++                android:id="@+id/proIsoButton"
++                style="@style/Theme.Aperture.Camera.SecondaryTopBarButton"
++                android:drawableTop="@drawable/ic_blur_off"
++                android:text="@string/pro_iso_auto"
++                android:visibility="gone" />
++
++            <Button
++                android:id="@+id/proShutterButton"
++                style="@style/Theme.Aperture.Camera.SecondaryTopBarButton"
++                android:drawableTop="@drawable/ic_timer_off"
++                android:text="@string/pro_shutter_auto"
++                android:visibility="gone" />
++
++            <Button
++                android:id="@+id/proWbButton"
++                style="@style/Theme.Aperture.Camera.SecondaryTopBarButton"
++                android:drawableTop="@drawable/ic_aspect_ratio"
++                android:text="@string/pro_wb_auto"
++                android:visibility="gone" />
++
+             <Button
+                 android:id="@+id/effectButton"
+                 style="@style/Theme.Aperture.Camera.SecondaryTopBarButton"
 diff --git a/app/src/main/res/layout/camera_mode_selector_layout.xml b/app/src/main/res/layout/camera_mode_selector_layout.xml
 index 03f1e30..b766a2b 100644
 --- a/app/src/main/res/layout/camera_mode_selector_layout.xml
@@ -2692,7 +3154,7 @@ index 61c19aa..c46c540 100644
 +    </string-array>
  </resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index b4997eb..2a21059 100644
+index b4997eb..85bfb90 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -155,6 +155,20 @@
@@ -2716,8 +3178,21 @@ index b4997eb..2a21059 100644
      <string name="processing_info">On photo mode, when ZSL mode is used, only default and off values will be taken into consideration. For video mode, only default, off and fast values will be taken into consideration.</string>
      <string name="edge_mode_title">Sharpening</string>
      <string name="edge_mode_summary">Edge enhancement improves sharpness and details in the captured image.</string>
-@@ -239,6 +253,10 @@
+@@ -237,8 +251,23 @@
+ 
+     <!-- Camera modes -->
      <string name="camera_mode_photo">Photo</string>
++    <string name="camera_mode_pro">Pro</string>
++    <string name="photo_resolution_mp">%1$d MP</string>
++    <string name="pro_iso_auto">ISO Auto</string>
++    <string name="pro_iso_value">ISO %1$d</string>
++    <string name="pro_shutter_auto">S Auto</string>
++    <string name="pro_wb_auto">WB Auto</string>
++    <string name="pro_wb_daylight">Daylight</string>
++    <string name="pro_wb_cloudy">Cloudy</string>
++    <string name="pro_wb_tungsten">Tungsten</string>
++    <string name="pro_wb_fluorescent">Fluorescent</string>
++    <string name="pro_wb_shade">Shade</string>
      <string name="camera_mode_video">Video</string>
      <string name="camera_mode_qr">Scan</string>
 +    <string name="camera_mode_portrait">Portrait</string>
