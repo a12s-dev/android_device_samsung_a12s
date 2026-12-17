@@ -68,3 +68,8 @@ ro.lmk.swap_util_max=90
 
 ## NFC chip (stock A12s fallback when init_exynos3830 leaves it unset)
 ro.vendor.nfc.feature.chipname?=NXP_SN100U
+
+## Stock camera DHA boost and libmfb TDNR
+ro.slmk.cam_dha_ver=3
+ro.slmk.use_camera_boost=true
+persist.vendor.vmuru.tdnr=1

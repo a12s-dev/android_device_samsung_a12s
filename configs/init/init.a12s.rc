@@ -22,8 +22,12 @@ on boot
     chown system radio /sys/class/camera/rear/rear4_checkfw_user
     chown system radio /sys/class/camera/rear/rear4_checkfw_factory
     chown system system /sys/class/camera/rear/rear4_hwparam
+    chown cameraserver cameraserver /sys/class/camera/rear/rear_sensorid
+    chown cameraserver cameraserver /sys/class/camera/rear/rear2_sensorid
+    chown cameraserver cameraserver /sys/class/camera/rear/rear3_sensorid
     chown cameraserver cameraserver /sys/class/camera/rear/rear4_sensorid_exif
     chown cameraserver cameraserver /sys/class/camera/rear/rear4_sensorid
+    chown cameraserver cameraserver /sys/class/camera/front/front_sensorid
     chown system radio /sys/class/camera/rear/rear4_moduleid
 
     # Multi-level torch sysfs permissions
@@ -57,3 +61,17 @@ on property:sys.boot_completed=1
     write /sys/block/mmcblk0/queue/add_random 0
     write /sys/block/mmcblk0/queue/read_ahead_kb 128
     write /proc/sys/vm/swappiness 90
+
+on post-fs && property:ro.boot.product.vendor.sku=m12
+    # Mount stock SM-M127F ISP binaries, sensor setfiles, and TDNR profiles
+    mount none /vendor/firmware/m12/is_lib.bin /vendor/firmware/is_lib.bin bind
+    mount none /vendor/firmware/m12/is_rta.bin /vendor/firmware/is_rta.bin bind
+    mount none /vendor/firmware/m12/setfile_gc02m1.bin /vendor/firmware/setfile_gc02m1.bin bind
+    mount none /vendor/firmware/m12/setfile_gc02m1_macro.bin /vendor/firmware/setfile_gc02m1_macro.bin bind
+    mount none /vendor/firmware/m12/setfile_gc5035.bin /vendor/firmware/setfile_gc5035.bin bind
+    mount none /vendor/firmware/m12/setfile_gm2.bin /vendor/firmware/setfile_gm2.bin bind
+    mount none /vendor/firmware/m12/setfile_sr846.bin /vendor/firmware/setfile_sr846.bin bind
+    mount none /vendor/firmware/m12/tdnr_GC02M1.json /vendor/firmware/tdnr_GC02M1.json bind
+    mount none /vendor/firmware/m12/tdnr_GC5035.json /vendor/firmware/tdnr_GC5035.json bind
+    mount none /vendor/firmware/m12/tdnr_S5KGM2.json /vendor/firmware/tdnr_S5KGM2.json bind
+    mount none /vendor/firmware/m12/tdnr_SR846.json /vendor/firmware/tdnr_SR846.json bind
