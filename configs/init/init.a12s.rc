@@ -33,12 +33,12 @@ on boot
     # Multi-level torch sysfs permissions
     chmod 0660 /sys/class/camera/flash/rear_torch_flash
 
-    # Fast Mali-G52 DVFS ramp and keep GPU awake between animation frames
-    write /sys/devices/platform/11500000.mali/highspeed_clock 754000
-    write /sys/devices/platform/11500000.mali/highspeed_load 45
-    write /sys/devices/platform/11500000.mali/highspeed_delay 0
+    # Balanced Mali-G52 DVFS ramp and stock autosuspend delay
+    write /sys/devices/platform/11500000.mali/highspeed_clock 598000
+    write /sys/devices/platform/11500000.mali/highspeed_load 75
+    write /sys/devices/platform/11500000.mali/highspeed_delay 1
     write /sys/devices/platform/11500000.mali/polling_speed 16
-    write /sys/devices/platform/11500000.mali/power/autosuspend_delay_ms 150
+    write /sys/devices/platform/11500000.mali/power/autosuspend_delay_ms 50
 
     # Stock G2D contention blocking
     write /sys/module/g2d_task/parameters/block_on_contension 1
