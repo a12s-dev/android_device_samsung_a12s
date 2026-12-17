@@ -479,3 +479,162 @@ index 1ea4e69..45c2cfd 100644
  /* Helpper functions */
  struct ExynosCameraSensorInfoBase *createExynosCameraSensorInfo(int cameraId, int serviceCameraId = 0);
  struct HAL_CameraInfo_t *getExynosCameraVendorDeviceInfoByServiceCamId(int serviceCameraId);
+diff --git a/N23/core/src/common_v2/SizeTables/ExynosCameraSizeTable4HA.h b/N23/core/src/common_v2/SizeTables/ExynosCameraSizeTable4HA.h
+index 0b7f66b..81d6b08 100644
+--- a/N23/core/src/common_v2/SizeTables/ExynosCameraSizeTable4HA.h
++++ b/N23/core/src/common_v2/SizeTables/ExynosCameraSizeTable4HA.h
+@@ -71,8 +71,8 @@ static int PREVIEW_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  1:1 (Single, Dual) */
+     { SIZE_RATIO_1_1,
+-     (2448 + 0) ,(2448 + 0),   /* [sensor ] */
+-      2448      , 2448      ,   /* [bns    ] */
++     (3264 + 0) ,(2448 + 0),   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
+       2448      , 2448      ,   /* [bcrop  ] */
+       1080      , 1080      ,   /* [bds    ] */
+       1080      , 1080      ,   /* [target ] */
+@@ -119,8 +119,8 @@ static int PREVIEW_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  18.5:9 (Single, Dual) */
+     { SIZE_RATIO_18P5_9,
+-     (3264 + 0) ,(1588 + 0) ,   /* [sensor ] */
+-      3264      , 1588      ,   /* [bns    ] */
++     (3264 + 0) ,(1836 + 0) ,   /* [sensor ] */
++      3264      , 1836      ,   /* [bns    ] */
+       3264      , 1588      ,   /* [bcrop  ] */
+       2224      , 1080      ,   /* [bds    ] */
+       2224      , 1080      ,   /* [target ] */
+@@ -151,8 +151,8 @@ static int PICTURE_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  1:1 (Single, Dual) */
+     { SIZE_RATIO_1_1,
+-     (2448 + 0) ,(2448 + 0),   /* [sensor ] */
+-      2448      , 2448      ,   /* [bns    ] */
++     (3264 + 0) ,(2448 + 0),   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
+       2448      , 2448      ,   /* [bcrop  ] */
+       2448      , 2448      ,   /* [bds    ] */
+       2448      , 2448      ,   /* [target ] */
+@@ -199,8 +199,8 @@ static int PICTURE_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  18.5:9 (Single, Dual) */
+     { SIZE_RATIO_18P5_9,
+-     (3264 + 0) ,(1588 + 0) ,   /* [sensor ] */
+-      3264      , 1588      ,   /* [bns    ] */
++     (3264 + 0) ,(1836 + 0) ,   /* [sensor ] */
++      3264      , 1836      ,   /* [bns    ] */
+       3264      , 1588      ,   /* [bcrop  ] */
+       3264      , 1588      ,   /* [bds    ] */
+       3264      , 1588      ,   /* [target ] */
+@@ -231,8 +231,8 @@ static int VIDEO_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  1:1 (Single, Dual) */
+     { SIZE_RATIO_1_1,
+-     (2448 + 0) ,(2448 + 0),   /* [sensor ] */
+-      2448      , 2448      ,   /* [bns    ] */
++     (3264 + 0) ,(2448 + 0),   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
+       2448      , 2448      ,   /* [bcrop  ] */
+       1080      , 1080      ,   /* [bds    ] */
+       1080      , 1080      ,   /* [target ] */
+@@ -279,8 +279,8 @@ static int VIDEO_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  18.5:9 (Single, Dual) */
+     { SIZE_RATIO_18P5_9,
+-     (3264 + 0) ,(1588 + 0) ,   /* [sensor ] */
+-      3264      , 1588      ,   /* [bns    ] */
++     (3264 + 0) ,(1836 + 0) ,   /* [sensor ] */
++      3264      , 1836      ,   /* [bns    ] */
+       3264      , 1588      ,   /* [bcrop  ] */
+       2224      , 1080      ,   /* [bds    ] */
+       2224      , 1080      ,   /* [target ] */
+@@ -291,30 +291,30 @@ static int VTCALL_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+ {
+     /* 16:9 (VT_Call) */
+     { SIZE_RATIO_16_9,
+-      1632      , 1224      ,   /* [sensor ] */
+-      1632      , 1224      ,   /* [bns    ] */
+-      1632      , 918       ,   /* [bcrop  ] */
+-      1632      , 918       ,   /* [bds    ] */
++      3264      , 1836      ,   /* [sensor ] */
++      3264      , 1836      ,   /* [bns    ] */
++      3264      , 1836      ,   /* [bcrop  ] */
++      1280      , 720       ,   /* [bds    ] */
+       1280      , 720       ,   /* [target ] */
+     },
+     { SIZE_RATIO_4_3,
+-      1632      , 1224      ,   /* [sensor ] */
+-      1632      , 1224      ,   /* [bns    ] */
+-      1632      , 1224      ,   /* [bcrop  ] */
+-      1632      , 1224      ,   /* [bds    ] */
++      3264      , 2448      ,   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
++      3264      , 2448      ,   /* [bcrop  ] */
++      960       , 720       ,   /* [bds    ] */
+       960       , 720       ,   /* [target ] */
+     },
+     { SIZE_RATIO_1_1,
+-      1632      , 1224      ,   /* [sensor ] */
+-      1632      , 1224      ,   /* [bns    ] */
+-      1200      , 1200      ,   /* [bcrop  ] */
++      3264      , 2448      ,   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
++      2448      , 2448      ,   /* [bcrop  ] */
+       1080      , 1080      ,   /* [bds    ] */
+       1080      , 1080      ,   /* [target ] */
+     },
+     { SIZE_RATIO_11_9,
+-      1632      , 1224      ,   /* [sensor ] */
+-      1632      , 1224      ,   /* [bns    ] */
+-      1496      , 1218      ,   /* [bcrop  ] */
++      3264      , 2448      ,   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
++      2992      , 2448      ,   /* [bcrop  ] */
+       1168      , 960       ,   /* [bds    ] */
+       1168      , 960       ,   /* [target ] */
+     }
+@@ -359,8 +359,8 @@ static int PREVIEW_FULL_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  1:1 (Single, Dual) */
+     { SIZE_RATIO_1_1,
+-     (2448 + 0) ,(2448 + 0),   /* [sensor ] */
+-      2448      , 2448      ,   /* [bns    ] */
++     (3264 + 0) ,(2448 + 0),   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
+       2448      , 2448      ,   /* [bcrop  ] */
+       1080      , 1080      ,   /* [bds    ] */
+       1080      , 1080      ,   /* [target ] */
+@@ -407,8 +407,8 @@ static int PREVIEW_FULL_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  18.5:9 (Single, Dual) */
+     { SIZE_RATIO_18P5_9,
+-     (3264 + 0) ,(1588 + 0) ,   /* [sensor ] */
+-      3264      , 1588      ,   /* [bns    ] */
++     (3264 + 0) ,(1836 + 0) ,   /* [sensor ] */
++      3264      , 1836      ,   /* [bns    ] */
+       3264      , 1588      ,   /* [bcrop  ] */
+       2224      , 1080      ,   /* [bds    ] */
+       2224      , 1080      ,   /* [target ] */
+@@ -439,8 +439,8 @@ static int PICTURE_FULL_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  1:1 (Single, Dual) */
+     { SIZE_RATIO_1_1,
+-     (2448 + 0) ,(2448 + 0),   /* [sensor ] */
+-      2448      , 2448      ,   /* [bns    ] */
++     (3264 + 0) ,(2448 + 0),   /* [sensor ] */
++      3264      , 2448      ,   /* [bns    ] */
+       2448      , 2448      ,   /* [bcrop  ] */
+       2448      , 2448      ,   /* [bds    ] */
+       2448      , 2448      ,   /* [target ] */
+@@ -487,8 +487,8 @@ static int PICTURE_FULL_SIZE_LUT_4HA[][SIZE_OF_LUT] =
+     },
+     /*  18.5:9 (Single, Dual) */
+     { SIZE_RATIO_18P5_9,
+-     (3264 + 0) ,(1588 + 0) ,   /* [sensor ] */
+-      3264      , 1588      ,   /* [bns    ] */
++     (3264 + 0) ,(1836 + 0) ,   /* [sensor ] */
++      3264      , 1836      ,   /* [bns    ] */
+       3264      , 1588      ,   /* [bcrop  ] */
+       3264      , 1588      ,   /* [bds    ] */
+       3264      , 1588      ,   /* [target ] */
