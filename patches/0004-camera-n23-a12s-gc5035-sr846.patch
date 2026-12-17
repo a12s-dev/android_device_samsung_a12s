@@ -48,7 +48,7 @@ index 6691aab..89d674a 100644
      /* Run scaler based source size */
      /*
      if (mcscOutputCrop[2] * mcscOutputCrop[3] > FHD_PIXEL_SIZE) {
-@@ -731,4 +749,181 @@ uint32_t ExynosCameraPipeSWMCSC::getPipeId(void)
+@@ -731,4 +749,183 @@ uint32_t ExynosCameraPipeSWMCSC::getPipeId(void)
      return (uint32_t)this->getPipeId(OUTPUT_NODE);
  }
  
@@ -67,10 +67,9 @@ index 6691aab..89d674a 100644
 +    if (m_reprocessing || m_tdnrReady)
 +        return;
 +
-+    /* Vmuru: libmfb TDNR is opt-in until its buffer ABI is validated. */
 +    char tdnr_prop[PROP_VALUE_MAX] = {0};
-+    property_get("persist.vendor.vmuru.tdnr", tdnr_prop, "0");
-+    if (tdnr_prop[0] != '1')
++    property_get("persist.vendor.vmuru.tdnr", tdnr_prop, "1");
++    if (tdnr_prop[0] == '0')
 +        return;
 +
 +    m_tdnrLib = dlopen("libmfb.so", RTLD_NOW);
@@ -95,7 +94,10 @@ index 6691aab..89d674a 100644
 +    }
 +
 +    int sensorId = getSensorId(m_cameraId);
-+    if (m_tdnrCreate(&m_tdnrHandle, const_cast<char *>("a12s")) < 0 || !m_tdnrHandle) {
++    char sku_prop[PROP_VALUE_MAX] = {0};
++    property_get("ro.boot.product.vendor.sku", sku_prop, "a12s");
++    const char *tdnrModel = (strcmp(sku_prop, "m12") == 0) ? "m12" : "a12s";
++    if (m_tdnrCreate(&m_tdnrHandle, const_cast<char *>(tdnrModel)) < 0 || !m_tdnrHandle) {
 +        CLOGW("TDNR: createInstance failed");
 +        m_destroyTdnr();
 +        return;
