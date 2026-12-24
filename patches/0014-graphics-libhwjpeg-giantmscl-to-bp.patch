@@ -1,0 +1,197 @@
+diff --git a/base/giantmscl/Android.bp b/base/giantmscl/Android.bp
+new file mode 100644
+index 0000000..4094bb3
+--- /dev/null
++++ b/base/giantmscl/Android.bp
+@@ -0,0 +1,40 @@
++// Copyright (C) 2016 The Android Open Source Project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//      http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++cc_library_shared {
++    name: "libgiantmscl",
++
++    cflags: [
++        "-DLOG_TAG=\"giantmscl\"",
++    ],
++
++    shared_libs: [
++        "libcutils",
++        "libion_exynos",
++        "liblog",
++        "libutils",
++    ],
++
++    header_libs: ["libexynos_headers"],
++
++    export_include_dirs: ["include"],
++    srcs: [
++        "buffer.cpp",
++        "debug.cpp",
++        "giant_mscl.cpp",
++        "giant_mscl_impl.cpp",
++    ],
++
++    proprietary: true,
++}
+diff --git a/base/giantmscl/Android.mk b/base/giantmscl/Android.mk
+deleted file mode 100644
+index 43f5ab9..0000000
+--- a/base/giantmscl/Android.mk
++++ /dev/null
+@@ -1,40 +0,0 @@
+-# Copyright (C) 2016 The Android Open Source Project
+-#
+-# Licensed under the Apache License, Version 2.0 (the "License");
+-# you may not use this file except in compliance with the License.
+-# You may obtain a copy of the License at
+-#
+-#      http://www.apache.org/licenses/LICENSE-2.0
+-#
+-# Unless required by applicable law or agreed to in writing, software
+-# distributed under the License is distributed on an "AS IS" BASIS,
+-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-# See the License for the specific language governing permissions and
+-# limitations under the License.
+-
+-LOCAL_PATH:= $(call my-dir)
+-
+-include $(CLEAR_VARS)
+-
+-LOCAL_CFLAGS += -DLOG_TAG=\"giantmscl\"
+-#LOCAL_CFLAGS += -DDEBUG
+-ifdef BOARD_USE_GIANT_MSCL
+-LOCAL_CFLAGS += -DUSE_GIANT_MSCL
+-endif
+-
+-LOCAL_SHARED_LIBRARIES := liblog libutils libcutils libion_exynos
+-
+-LOCAL_C_INCLUDES += $(LOCAL_PATH)/include
+-LOCAL_HEADER_LIBRARIES += libexynos_headers
+-
+-LOCAL_EXPORT_C_INCLUDE_DIRS := $(LOCAL_PATH)/include
+-LOCAL_SRC_FILES := giant_mscl.cpp giant_mscl_impl.cpp buffer.cpp debug.cpp
+-
+-LOCAL_MODULE_TAGS := optional
+-LOCAL_MODULE := libgiantmscl
+-
+-LOCAL_PROPRIETARY_MODULE := true
+-
+-include $(BUILD_SHARED_LIBRARY)
+-
+-include $(LOCAL_PATH)/test/Android.mk
+diff --git a/base/libhwjpeg/Android.bp b/base/libhwjpeg/Android.bp
+new file mode 100644
+index 0000000..531c6b4
+--- /dev/null
++++ b/base/libhwjpeg/Android.bp
+@@ -0,0 +1,54 @@
++// Copyright (C) 2015 The Android Open Source Project
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//      http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++cc_library_shared {
++    name: "libhwjpeg",
++
++    cflags: [
++        "-DLOG_TAG=\"exynos-libhwjpeg\"",
++        "-DHWJPEG_ANDROID_VERSION=13",
++    ],
++    shared_libs: [
++        "liblog",
++        "libutils",
++        "libcutils",
++        "libion_exynos",
++        "libgiantmscl",
++        "libacryl",
++    ],
++    header_libs: [
++        "device_kernel_headers",
++        "libcutils_headers",
++        "libsystem_headers",
++        "libhardware_headers",
++        "libexynos_headers",
++    ],
++
++    export_include_dirs: ["include"],
++
++    srcs: [
++        "hwjpeg-base.cpp",
++        "hwjpeg-v4l2.cpp",
++        "ExynosJpegEncoder.cpp",
++        "LibScalerForJpeg.cpp",
++        "AppMarkerWriter.cpp",
++        "ExynosJpegEncoderForCamera.cpp",
++        "libhwjpeg-exynos.cpp",
++        "ThumbnailScaler.cpp",
++        "GiantThumbnailScaler.cpp",
++        "G2dThumbnailScaler.cpp",
++    ],
++
++    proprietary: true,
++}
+diff --git a/base/libhwjpeg/Android.mk b/base/libhwjpeg/Android.mk
+deleted file mode 100644
+index 03c3008..0000000
+--- a/base/libhwjpeg/Android.mk
++++ /dev/null
+@@ -1,39 +0,0 @@
+-# Copyright (C) 2015 The Android Open Source Project
+-#
+-# Licensed under the Apache License, Version 2.0 (the "License");
+-# you may not use this file except in compliance with the License.
+-# You may obtain a copy of the License at
+-#
+-#      http://www.apache.org/licenses/LICENSE-2.0
+-#
+-# Unless required by applicable law or agreed to in writing, software
+-# distributed under the License is distributed on an "AS IS" BASIS,
+-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-# See the License for the specific language governing permissions and
+-# limitations under the License.
+-
+-LOCAL_PATH:= $(call my-dir)
+-include $(CLEAR_VARS)
+-
+-LOCAL_CFLAGS += -DLOG_TAG=\"exynos-libhwjpeg\"
+-ifdef BOARD_LIBHWJPEG_USES_G2D
+-LOCAL_CFLAGS += -DUSE_G2D_SCALER
+-endif
+-
+-LOCAL_SHARED_LIBRARIES := liblog libutils libcutils libion_exynos libgiantmscl libacryl
+-LOCAL_HEADER_LIBRARIES := libcutils_headers libsystem_headers libhardware_headers libexynos_headers
+-
+-LOCAL_C_INCLUDES := $(LOCAL_PATH)/include
+-LOCAL_EXPORT_C_INCLUDE_DIRS := $(LOCAL_PATH)/include
+-
+-LOCAL_SRC_FILES := hwjpeg-base.cpp hwjpeg-v4l2.cpp ExynosJpegEncoder.cpp \
+-                   LibScalerForJpeg.cpp AppMarkerWriter.cpp ExynosJpegEncoderForCamera.cpp \
+-                   libhwjpeg-exynos.cpp ThumbnailScaler.cpp GiantThumbnailScaler.cpp G2dThumbnailScaler.cpp
+-
+-LOCAL_MODULE := libhwjpeg
+-LOCAL_MODULE_TAGS := optional
+-
+-LOCAL_PROPRIETARY_MODULE := true
+-
+-include $(TOP)/hardware/samsung_slsi-linaro/graphics/base/BoardConfigCFlags.mk
+-include $(BUILD_SHARED_LIBRARY)

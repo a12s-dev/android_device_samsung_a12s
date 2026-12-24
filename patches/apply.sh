@@ -41,3 +41,4 @@ apply_one "vendor/aosp" "$HERE/0010-vendor-aosp-drop-simple-settings-config.patc
 apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0011-camera-n23-a14-soong-config.patch"
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0012-exynos-convert-needed-libs-to-bp.patch"
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0013-graphics-libscaler-to-bp.patch"
+apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0014-graphics-libhwjpeg-giantmscl-to-bp.patch"
