@@ -1,0 +1,17 @@
+diff --git a/core/config.mk b/core/config.mk
+index 40c332922b..2adc24cf82 100644
+--- a/core/config.mk
++++ b/core/config.mk
+@@ -315,6 +315,12 @@ $(call soong_config_define_internal,$1,$2) \
+ $(eval SOONG_CONFIG_$(strip $1)_$(strip $2):=$(strip $3))
+ endef
+ 
++# a14: provide bool helper expected by device trees, soong reads string bools
++define soong_config_set_bool
++$(call soong_config_define_internal,$1,$2) \
++$(eval SOONG_CONFIG_$(strip $1)_$(strip $2):=$(filter true,$3))
++endef
++
+ # soong_config_append appends to the value of the variable in the given Soong
+ # config namespace. If the variable does not exist, it will be defined. If the
+ # namespace does not  exist, it will be defined.
