@@ -1,0 +1,56 @@
+diff --git a/include/exynos_v4l2.h b/include/exynos_v4l2.h
+index 262cc1f..e08c817 100644
+--- a/include/exynos_v4l2.h
++++ b/include/exynos_v4l2.h
+@@ -41,7 +41,7 @@ extern "C" {
+ 
+ /* V4L2 */
+ #include <stdbool.h>
+-#include "videodev2.h" /* vendor specific videodev2.h */
++#include <linux/videodev2.h> /* vendor specific videodev2.h */
+ 
+ /*! \ingroup exynos_v4l2 */
+ int exynos_v4l2_open(const char *filename, int oflag, ...);
+diff --git a/include/s5p_fimc_v4l2.h b/include/s5p_fimc_v4l2.h
+index d0c5d5f..1b46462 100644
+--- a/include/s5p_fimc_v4l2.h
++++ b/include/s5p_fimc_v4l2.h
+@@ -20,8 +20,8 @@
+ #ifndef _S5P_FIMC_H_
+ #define _S5P_FIMC_H_
+ 
+-#include "videodev2.h"
+-#include "videodev2_exynos_media.h"
++#include <linux/videodev2.h>
++#include <linux/videodev2_exynos_media.h>
+ 
+ /*
+  * G E N E R A L S
+diff --git a/include/v4l2-mediabus.h b/include/v4l2-mediabus.h
+index 09447c2..2749ee5 100644
+--- a/include/v4l2-mediabus.h
++++ b/include/v4l2-mediabus.h
+@@ -19,7 +19,7 @@
+ #ifndef __LINUX_V4L2_MEDIABUS_H
+ #define __LINUX_V4L2_MEDIABUS_H
+ #include <linux/types.h>
+-#include "videodev2.h"
++#include <linux/videodev2.h>
+ /* WARNING: DO NOT EDIT, AUTO-GENERATED CODE - SEE TOP FOR INSTRUCTIONS */
+ enum v4l2_mbus_pixelcode {
+  V4L2_MBUS_FMT_FIXED = 0x0001,
+diff --git a/libexynosutils/exynos_format_v4l2.c b/libexynosutils/exynos_format_v4l2.c
+index 41fed4a..96c691d 100755
+--- a/libexynosutils/exynos_format_v4l2.c
++++ b/libexynosutils/exynos_format_v4l2.c
+@@ -41,8 +41,8 @@
+ #include "exynos_format.h"
+ #include "s5p_fimc_v4l2.h"
+ #include <utils/Log.h>
+-#include "videodev2.h"
+-#include "videodev2_exynos_media.h"
++#include <linux/videodev2.h>
++#include <linux/videodev2_exynos_media.h>
+ 
+ int HAL_PIXEL_FORMAT_2_V4L2_PIX(
+     int hal_pixel_format)
