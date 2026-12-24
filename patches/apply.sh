@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-apply local LineageOS 24 patches after repo sync.
+# Re-apply local Android 15 / PixelOS 15 patches after repo sync.
 # Usage: ./apply.sh [TREE_ROOT]   (TREE_ROOT defaults to current directory)
 set -euo pipefail
 ROOT="${1:-$(pwd)}"
@@ -23,5 +23,12 @@ apply_one() {
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0003-hwc3-fix-brightness-underflow.patch"
 apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0004-camera-n23-a12s-gc5035-sr846.patch"
 apply_one "packages/apps/Aperture" "$HERE/0005-aperture-mfnr-ltm-low-fps.patch"
-apply_one "system/libbase" "$HERE/0006-libbase-trim-string-compat.patch"
+
+# A15 system/libbase already provides Trim(const std::string&); only patch if absent
+if [ -f "$ROOT/system/libbase/include/android-base/strings.h" ] &&    grep -q 'Trim(const std::string&' "$ROOT/system/libbase/include/android-base/strings.h"; then
+    echo "Skipping (already present in A15): 0006-libbase-trim-string-compat.patch"
+else
+    apply_one "system/libbase" "$HERE/0006-libbase-trim-string-compat.patch"
+fi
+
 apply_one "hardware/samsung_slsi/scsc_wifibt/wifi_hal" "$HERE/0007-wifi-hal-slsi-fix-lls-peer-bssload-and-bounds.patch"
