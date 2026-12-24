@@ -47,3 +47,4 @@ apply_one "hardware/samsung_slsi-linaro/config" "$HERE/0016-config-a14-enable-un
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0017-exynos-a14-add-cpboot-v3-and-audio-name.patch"
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0018-exynos-v4l2-include-paths.patch"
 apply_one "build/make" "$HERE/0019-build-make-add-soong-config-set-bool.patch"
+apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0020-exynos-gralloc4-string8-empty.patch"
