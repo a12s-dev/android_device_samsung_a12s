@@ -15,5 +15,6 @@
 #
 
 PRODUCT_MAKEFILES := \
+    $(LOCAL_DIR)/aosp_a12s.mk \
     $(LOCAL_DIR)/lineage_a12s.mk \
     $(LOCAL_DIR)/m12/lineage_m12.mk

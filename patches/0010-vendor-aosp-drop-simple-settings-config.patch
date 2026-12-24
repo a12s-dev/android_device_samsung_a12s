@@ -1,0 +1,15 @@
+diff --git a/config/common.mk b/config/common.mk
+index 812a9f03..10325842 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -138,9 +138,7 @@ PRODUCT_PACKAGES += \
+     product_charger_res_images \
+     product_charger_res_images_vendor
+ 
+-# Config
+-PRODUCT_PACKAGES += \
+-    SimpleSettingsConfig
++# Config (SimpleSettingsConfig needs lineage-sdk, which pixelos does not ship)
+ 
+ # Extra tools
+ PRODUCT_PACKAGES += \
