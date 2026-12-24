@@ -1,0 +1,1616 @@
+diff --git a/N23/Android.bp b/N23/Android.bp
+index 43dd33a..ad88565 100644
+--- a/N23/Android.bp
++++ b/N23/Android.bp
+@@ -6,10 +6,67 @@ soong_namespace {
+     ],
+ }
+ 
+-cc_defaults {
+-    name: "exynos_camera_cflag_defaults",
+-    defaults: ["samsung_camera3_defaults"],
+ 
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_defaults_exynos_camera_defaults",
++    module_type: "cc_defaults",
++    config_namespace: "exynos_camera",
++    bool_variables: ["uses_p3_in_exif", "uses_slsi_plugin", "uses_camera_solution_vdis", "uses_sensor_listener", "uses_dual_camera_solution_fake", "uses_dual_camera_solution_arcsoft", "uses_lls_solution", "uses_hifi_lls_capture", "uses_hifi_capture", "uses_combine_plugin", "uses_exynos_vpl", "uses_exynos_lec"],
++    value_variables: ["target_soc_base"],
++    properties: ["local_include_dirs"],
++}
++
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera3",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    bool_variables: ["uses_slsi_plugin", "uses_sensor_listener", "use_giant_mscl", "uses_p3_in_exif", "uses_camera_solution_vdis", "uses_dual_camera_solution_fake", "uses_dual_camera_solution_arcsoft", "uses_lls_solution", "uses_hifi_lls_capture", "uses_hifi_capture", "uses_combine_plugin", "uses_exynos_vpl", "uses_exynos_lec", "use_dual_camera", "uses_remosaic_sensor", "use_pipe_handler", "uses_slsi_vendor_tags", "use_debug_property"],
++    value_variables: ["target_soc_base"],
++    properties: ["local_include_dirs", "shared_libs", "srcs"],
++}
++
++soong_config_module_type {
++    name: "a14_libhwjpeg_cc_defaults",
++    module_type: "cc_defaults",
++    config_namespace: "libhwjpeg",
++    value_variables: ["HWJPEG_ANDROID_VERSION"],
++    properties: ["cflags"],
++}
++
++a14_libhwjpeg_cc_defaults {
++    name: "exynos_camera_hwjpeg_defaults",
++    soong_config_variables: {
++        HWJPEG_ANDROID_VERSION: {
++            cflags: [
++                "-DHWJPEG_ANDROID_VERSION=%s",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DHWJPEG_ANDROID_VERSION=13",
++            ],
++            },
++        },
++    },
++}
++
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_defaults_exynos_camera_cflag_defaults",
++    module_type: "cc_defaults",
++    config_namespace: "exynos_camera",
++    variables: ["target_variant"],
++    bool_variables: ["use_dual_camera", "support_factory_check_active_camera", "uses_dual_camera_solution_fake", "uses_dual_camera_solution_arcsoft", "use_pipe_handler", "uses_sbwc", "uses_camera_solution_vdis", "uses_camera_solution_super_eis", "uses_vpl_preload", "uses_hifi_lls_capture", "uses_hifi_capture", "uses_sensor_gyro_factory_mode", "uses_p3_in_exif", "uses_clahe", "uses_slsi_plugin", "uses_efd", "uses_3aa_dng", "uses_slsi_vendor_tags", "uses_sensor_listener", "use_giant_mscl", "use_debug_property", "use_camera_exynos9820_meta", "use_camera_exynos9820_f62_meta", "use_beyondlte_lenses", "use_camera_exynos9630_meta", "use_camera_exynos850_meta", "use_camera_exynos3830_meta", "uses_lls_solution", "uses_combine_plugin", "uses_super_resolution", "uses_remosaic_sensor", "uses_exynos_vpl", "uses_exynos_lec"],
++    value_variables: ["back_camera_sensor", "back_1_camera_sensor", "back_2_camera_sensor", "back_3_camera_sensor", "back_4_camera_sensor", "front_camera_sensor", "front_2_camera_sensor", "front_3_camera_sensor", "secure_camera_sensor", "back_camera_rotation", "front_camera_rotation", "secure_camera_rotation"],
++    properties: ["cflags"],
++}
++
++soong_config_string_variable {
++    name: "target_variant",
++    values: ["kane", "troika"],
++}
++
++a14_exynos_camera_cc_defaults_exynos_camera_cflag_defaults {
++    name: "exynos_camera_cflag_defaults",
++    defaults: ["samsung_camera3_defaults", "exynos_camera_hwjpeg_defaults"],
+     cflags: [
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+@@ -26,197 +83,318 @@ cc_defaults {
+         "-Wno-sometimes-uninitialized",
+         "-Wno-braced-scalar-init",
+         "-DUSE_CAMERA_ESD_RESET",
+-    ] + select(soong_config_variable("libhwjpeg", "HWJPEG_ANDROID_VERSION"), {
+-        any @ hwjpeg_android_version: ["-DHWJPEG_ANDROID_VERSION=" + hwjpeg_android_version],
+-        default: ["-DHWJPEG_ANDROID_VERSION=13"],
+-    }) + select(soong_config_variable("exynos_camera", "back_camera_sensor"), {
+-        any @ flag_val: [ "-DMAIN_CAMERA_SENSOR_NAME=" + flag_val ],
+-        default: [ "-DMAIN_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "back_1_camera_sensor"), {
+-        any @ flag_val: [
+-            "-DBACK_1_CAMERA_SENSOR_NAME=" + flag_val,
+-            "-DCAMERA_OPEN_ID_REAR_2",
+-        ],
+-        default: [ "-DBACK_1_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "back_2_camera_sensor"), {
+-        any @ flag_val: [
+-            "-DBACK_2_CAMERA_SENSOR_NAME=" + flag_val,
+-            "-DCAMERA_OPEN_ID_REAR_3",
+-        ],
+-        default: [ "-DBACK_2_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "back_3_camera_sensor"), {
+-        any @ flag_val: [
+-            "-DBACK_3_CAMERA_SENSOR_NAME=" + flag_val,
+-            "-DCAMERA_OPEN_ID_REAR_4",
+-        ],
+-        default: [ "-DBACK_3_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "back_4_camera_sensor"), {
+-        any @ flag_val: [
+-            "-DBACK_4_CAMERA_SENSOR_NAME=" + flag_val,
+-            "-DCAMERA_OPEN_ID_REAR_TOF",
+-        ],
+-        default: [ "-DBACK_4_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "front_camera_sensor"), {
+-        any @ flag_val: [ "-DFRONT_CAMERA_SENSOR_NAME=" + flag_val ],
+-        default: [ "-DFRONT_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "front_2_camera_sensor"), {
+-        any @ flag_val: [ "-DFRONT_2_CAMERA_SENSOR_NAME=" + flag_val ],
+-        default: [ "-DFRONT_2_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "front_3_camera_sensor"), {
+-        any @ flag_val: [
+-            "-DFRONT_3_CAMERA_SENSOR_NAME=" + flag_val,
+-            "-DCAMERA_OPEN_ID_FRONT_TOF",
+-        ],
+-        default: [ "-DFRONT_3_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "secure_camera_sensor"), {
+-        any @ flag_val: [ "-DSECURE_CAMERA_SENSOR_NAME=" + flag_val ],
+-        default: [ "-DSECURE_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING" ],
+-    }) + select(soong_config_variable("exynos_camera", "back_camera_rotation"), {
+-        any @ flag_val: [ "-DBACK_ROTATION=" + flag_val ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "front_camera_rotation"), {
+-        any @ flag_val: [ "-DFRONT_ROTATION=" + flag_val ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "secure_camera_rotation"), {
+-        any @ flag_val: [ "-DSECURE_ROTATION=" + flag_val ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_dual_camera"), {
+-        true: [ "-DUSE_DUAL_CAMERA" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "support_factory_check_active_camera"), {
+-        true: [ "-DSUPPORT_FACTORY_CHECK_ACTIVE_CAMERA" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_fake"), {
+-        true: [ "-DUSES_DUAL_CAMERA_SOLUTION_FAKE" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_arcsoft"), {
+-        true: [ "-DUSES_DUAL_CAMERA_SOLUTION_ARCSOFT" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_pipe_handler"), {
+-        true: [ "-DUSE_PIPE_HANDLER" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_sbwc"), {
+-        true: [ "-DBOARD_CAMERA_USES_SBWC" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_camera_solution_vdis"), {
+-        true: [
+-            "-DUSES_SW_VDIS",
+-            "-DUSES_CAMERA_SOLUTION_VDIS",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_camera_solution_super_eis"), {
+-        true: [ "-DUSE_SUPER_EIS" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_vpl_preload"), {
+-        true: [ "-DUSES_VPL_PRELOAD" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_lls_capture"), {
+-        true: [
+-            "-DUSES_HIFI_LLS",
+-            "-DUSES_HIFI_LLS_CAPTURE",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_capture"), {
+-        true: [
+-            "-DUSES_HIFI",
+-            "-DUSES_HIFI_CAPTURE",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_sensor_gyro_factory_mode"), {
+-        true: [ "-DUSES_SENSOR_GYRO_FACTORY_MODE" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_p3_in_exif"), {
+-        true: [ "-DUSES_P3_IN_EXIF" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_clahe"), {
+-        true: [ "-DUSE_CLAHE_REPROCESSING" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_slsi_plugin"), {
+-        true: [ "-DUSE_SLSI_PLUGIN" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_efd"), {
+-        true: [ "-DBOARD_CAMERA_EARLY_FD" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_3aa_dng"), {
+-        true: [ "-DBOARD_CAMERA_3AA_DNG" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_slsi_vendor_tags"), {
+-        true: [ "-DUSE_SLSI_VENDOR_TAGS" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_sensor_listener"), {
+-        true: [ "-DUSES_SENSOR_LISTENER" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_giant_mscl"), {
+-        true: [ "-DUSE_GIANT_MSCL" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_debug_property"), {
+-        true: [ "-DUSE_DEBUG_PROPERTY" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_camera_exynos9820_meta"), {
+-        true: [ "-DUSE_CAMERA_EXYNOS9820_META" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_camera_exynos9820_f62_meta"), {
+-        true: [ "-DUSE_CAMERA_EXYNOS9820_F62_META" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_beyondlte_lenses"), {
+-        true: [ "-DUSE_BEYONDLTE_LENSES" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_camera_exynos9630_meta"), {
+-        true: [ "-DUSE_CAMERA_EXYNOS9630_META" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_camera_exynos850_meta"), {
+-        true: [ "-DUSE_CAMERA_EXYNOS850_META" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_camera_exynos3830_meta"), {
+-        true: [ "-DUSE_CAMERA_EXYNOS3830_META" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_lls_solution"), {
+-        true: [ "-DUSES_LLS_SOLUTION" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_combine_plugin"), {
+-        true: [ "-DUSES_COMBINE_PLUGIN" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_super_resolution"), {
+-        true: [ "-DUSES_SUPER_RESOLUTION" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_remosaic_sensor"), {
+-        true: [ "-DUSE_REMOSAIC_SENSOR" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_vpl"), {
+-        true: [ "-DUSES_CAMERA_EXYNOS_VPL" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_lec"), {
+-        true: [ "-DUSES_CAMERA_EXYNOS_LEC" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "target_variant"), {
+-        "kane": [ "-DMOT_9609_SENSORS_KANE" ],
+-        "troika": [
+-            "-DMOT_9609_SENSORS_KANE",
+-            "-DMOT_9609_SENSORS_TROIKA",
+-        ],
+-        default: [],
+-    }),
+-
++    ],
+     static_libs: [
+         "android.hardware.camera.common@1.0-helper",
+     ],
+-
+     header_libs: [
+         "libhardware_headers.camera3_samsung",
+         "device_kernel_headers",
+     ],
++    soong_config_variables: {
++        back_camera_sensor: {
++            cflags: [
++                "-DMAIN_CAMERA_SENSOR_NAME=%s",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DMAIN_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        back_1_camera_sensor: {
++            cflags: [
++                "-DBACK_1_CAMERA_SENSOR_NAME=%s",
++                "-DCAMERA_OPEN_ID_REAR_2",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DBACK_1_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        back_2_camera_sensor: {
++            cflags: [
++                "-DBACK_2_CAMERA_SENSOR_NAME=%s",
++                "-DCAMERA_OPEN_ID_REAR_3",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DBACK_2_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        back_3_camera_sensor: {
++            cflags: [
++                "-DBACK_3_CAMERA_SENSOR_NAME=%s",
++                "-DCAMERA_OPEN_ID_REAR_4",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DBACK_3_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        back_4_camera_sensor: {
++            cflags: [
++                "-DBACK_4_CAMERA_SENSOR_NAME=%s",
++                "-DCAMERA_OPEN_ID_REAR_TOF",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DBACK_4_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        front_camera_sensor: {
++            cflags: [
++                "-DFRONT_CAMERA_SENSOR_NAME=%s",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DFRONT_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        front_2_camera_sensor: {
++            cflags: [
++                "-DFRONT_2_CAMERA_SENSOR_NAME=%s",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DFRONT_2_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        front_3_camera_sensor: {
++            cflags: [
++                "-DFRONT_3_CAMERA_SENSOR_NAME=%s",
++                "-DCAMERA_OPEN_ID_FRONT_TOF",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DFRONT_3_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        secure_camera_sensor: {
++            cflags: [
++                "-DSECURE_CAMERA_SENSOR_NAME=%s",
++            ],
++            conditions_default: {
++                cflags: [
++                "-DSECURE_CAMERA_SENSOR_NAME=SENSOR_NAME_NOTHING",
++            ],
++            },
++        },
++        back_camera_rotation: {
++            cflags: [
++                "-DBACK_ROTATION=%s",
++            ],
++        },
++        front_camera_rotation: {
++            cflags: [
++                "-DFRONT_ROTATION=%s",
++            ],
++        },
++        secure_camera_rotation: {
++            cflags: [
++                "-DSECURE_ROTATION=%s",
++            ],
++        },
++        use_dual_camera: {
++            cflags: [
++                "-DUSE_DUAL_CAMERA",
++            ],
++        },
++        support_factory_check_active_camera: {
++            cflags: [
++                "-DSUPPORT_FACTORY_CHECK_ACTIVE_CAMERA",
++            ],
++        },
++        uses_dual_camera_solution_fake: {
++            cflags: [
++                "-DUSES_DUAL_CAMERA_SOLUTION_FAKE",
++            ],
++        },
++        uses_dual_camera_solution_arcsoft: {
++            cflags: [
++                "-DUSES_DUAL_CAMERA_SOLUTION_ARCSOFT",
++            ],
++        },
++        use_pipe_handler: {
++            cflags: [
++                "-DUSE_PIPE_HANDLER",
++            ],
++        },
++        uses_sbwc: {
++            cflags: [
++                "-DBOARD_CAMERA_USES_SBWC",
++            ],
++        },
++        uses_camera_solution_vdis: {
++            cflags: [
++                "-DUSES_SW_VDIS",
++                "-DUSES_CAMERA_SOLUTION_VDIS",
++            ],
++        },
++        uses_camera_solution_super_eis: {
++            cflags: [
++                "-DUSE_SUPER_EIS",
++            ],
++        },
++        uses_vpl_preload: {
++            cflags: [
++                "-DUSES_VPL_PRELOAD",
++            ],
++        },
++        uses_hifi_lls_capture: {
++            cflags: [
++                "-DUSES_HIFI_LLS",
++                "-DUSES_HIFI_LLS_CAPTURE",
++            ],
++        },
++        uses_hifi_capture: {
++            cflags: [
++                "-DUSES_HIFI",
++                "-DUSES_HIFI_CAPTURE",
++            ],
++        },
++        uses_sensor_gyro_factory_mode: {
++            cflags: [
++                "-DUSES_SENSOR_GYRO_FACTORY_MODE",
++            ],
++        },
++        uses_p3_in_exif: {
++            cflags: [
++                "-DUSES_P3_IN_EXIF",
++            ],
++        },
++        uses_clahe: {
++            cflags: [
++                "-DUSE_CLAHE_REPROCESSING",
++            ],
++        },
++        uses_slsi_plugin: {
++            cflags: [
++                "-DUSE_SLSI_PLUGIN",
++            ],
++        },
++        uses_efd: {
++            cflags: [
++                "-DBOARD_CAMERA_EARLY_FD",
++            ],
++        },
++        uses_3aa_dng: {
++            cflags: [
++                "-DBOARD_CAMERA_3AA_DNG",
++            ],
++        },
++        uses_slsi_vendor_tags: {
++            cflags: [
++                "-DUSE_SLSI_VENDOR_TAGS",
++            ],
++        },
++        uses_sensor_listener: {
++            cflags: [
++                "-DUSES_SENSOR_LISTENER",
++            ],
++        },
++        use_giant_mscl: {
++            cflags: [
++                "-DUSE_GIANT_MSCL",
++            ],
++        },
++        use_debug_property: {
++            cflags: [
++                "-DUSE_DEBUG_PROPERTY",
++            ],
++        },
++        use_camera_exynos9820_meta: {
++            cflags: [
++                "-DUSE_CAMERA_EXYNOS9820_META",
++            ],
++        },
++        use_camera_exynos9820_f62_meta: {
++            cflags: [
++                "-DUSE_CAMERA_EXYNOS9820_F62_META",
++            ],
++        },
++        use_beyondlte_lenses: {
++            cflags: [
++                "-DUSE_BEYONDLTE_LENSES",
++            ],
++        },
++        use_camera_exynos9630_meta: {
++            cflags: [
++                "-DUSE_CAMERA_EXYNOS9630_META",
++            ],
++        },
++        use_camera_exynos850_meta: {
++            cflags: [
++                "-DUSE_CAMERA_EXYNOS850_META",
++            ],
++        },
++        use_camera_exynos3830_meta: {
++            cflags: [
++                "-DUSE_CAMERA_EXYNOS3830_META",
++            ],
++        },
++        uses_lls_solution: {
++            cflags: [
++                "-DUSES_LLS_SOLUTION",
++            ],
++        },
++        uses_combine_plugin: {
++            cflags: [
++                "-DUSES_COMBINE_PLUGIN",
++            ],
++        },
++        uses_super_resolution: {
++            cflags: [
++                "-DUSES_SUPER_RESOLUTION",
++            ],
++        },
++        uses_remosaic_sensor: {
++            cflags: [
++                "-DUSE_REMOSAIC_SENSOR",
++            ],
++        },
++        uses_exynos_vpl: {
++            cflags: [
++                "-DUSES_CAMERA_EXYNOS_VPL",
++            ],
++        },
++        uses_exynos_lec: {
++            cflags: [
++                "-DUSES_CAMERA_EXYNOS_LEC",
++            ],
++        },
++        target_variant: {
++            kane: {
++                cflags: [
++                "-DMOT_9609_SENSORS_KANE",
++            ],
++            },
++            troika: {
++                cflags: [
++                "-DMOT_9609_SENSORS_KANE",
++                "-DMOT_9609_SENSORS_TROIKA",
++            ],
++            },
++        },
++    },
+ }
+ 
+-cc_library_shared {
++
++a14_exynos_camera_cc_library_shared_libexynoscamera3 {
+     name: "libexynoscamera3",
+     defaults: ["exynos_camera_cflag_defaults"],
+     proprietary: true,
+-
+     ldflags: [
+         "-Wl",
+         "-Bsymbolic"
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+@@ -232,20 +410,7 @@ cc_library_shared {
+         "libcsc",
+         "libdl",
+         "libexynosgraphicbuffer",
+-    ] + select(soong_config_variable("exynos_camera", "uses_slsi_plugin"), {
+-        true: [ "libexynoscamera_plugin" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_sensor_listener"), {
+-        true: [
+-            "libhardware",
+-            "libsensorndkbridge",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_giant_mscl"), {
+-        true: [ "libgiantmscl" ],
+-        default: [],
+-    }),
+-
++    ],
+     include_dirs: [
+         "system/media/camera/include",
+         "system/core/libsync/include",
+@@ -262,14 +427,7 @@ cc_library_shared {
+         "frameworks/native/libs/nativebase/include",
+         "frameworks/av/include",
+     ],
+-
+-    local_include_dirs: select(soong_config_variable("exynos_camera", "target_soc_base"), {
+-        any @ flag_val: [
+-            "hal3/" + flag_val + "",
+-            "hal3/" + flag_val + "/SensorInfos",
+-        ],
+-        default: [],
+-    }) + [
++    local_include_dirs: [
+         "core/src/9xxx",
+         "core/src/common_v2",
+         "core/src/common_v2/Activities",
+@@ -286,51 +444,7 @@ cc_library_shared {
+         "core/src/common_v2/Tuning",
+         "core/src/common_v2/Tuning/SensorGyro",
+         "hal3/common_v2/Sec",
+-    ] + select(soong_config_variable("exynos_camera", "uses_p3_in_exif"), {
+-        true: [ "core/src/common_v2/Tuning/P3" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_slsi_plugin"), {
+-        true: [
+-            "core/src/common_v2/PlugIn",
+-            "core/src/common_v2/PlugIn/include",
+-            "core/src/common_v2/PlugIn/converter",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_camera_solution_vdis"), {
+-        true: [
+-            "hal3/9xxx/ExynosCameraSolution",
+-            "core/src/common_v2/PlugIn/converter/libs/libVDIS",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_sensor_listener"), {
+-        true: [ "core/src/common_v2/SensorListener" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_fake"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libFakeFusion" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_arcsoft"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_lls_solution"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libLLS" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_lls_capture"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libhifills" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_capture"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libNoiseEdge" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_combine_plugin"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libCombine" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_vpl"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libVPL" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_lec"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libLEC" ],
+-        default: [],
+-    }),
+-
++    ],
+     srcs: [
+         "core/src/common_v2/ExynosCameraFrame.cpp",
+         "core/src/common_v2/ExynosCameraMemory.cpp",
+@@ -416,97 +530,174 @@ cc_library_shared {
+         "hal3/9xxx/ExynosCameraConfigurationsVendor.cpp",
+         "hal3/9xxx/ExynosCameraParametersVendor.cpp",
+         "core/src/common_v2/OfflineProcessing/ExynosCameraOfflineCapture.cpp",
+-    ] + select(soong_config_variable("exynos_camera", "target_soc_base"), {
+-        any @ flag_val: [ "hal3/" + flag_val + "/SensorInfos/ExynosCameraSensorInfo.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_slsi_plugin"), {
+-        true: [
+-            "core/src/common_v2/PlugIn/converter/ExynosCameraPlugInConverter.cpp",
+-            "core/src/common_v2/Pipes2/ExynosCameraPipePlugIn.cpp",
+-            "core/src/9xxx/ExynosCameraFactoryPlugIn.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_dual_camera"), {
+-        true: [
+-            "core/src/common_v2/Pipes2/ExynosCameraPipeSync.cpp",
+-            "core/src/9xxx/ExynosCameraFrameFactoryPreviewDual.cpp",
+-            "core/src/9xxx/ExynosCameraFrameReprocessingFactoryDual.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_remosaic_sensor"), {
+-        true: [ "core/src/9xxx/ExynosCameraFrameReprocessingFactoryRemosaic.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_pipe_handler"), {
+-        true: [ "core/src/common_v2/MCPipes/ExynosCameraPipeHandler.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_camera_solution_vdis"), {
+-        true: [
+-            "hal3/9xxx/ExynosCameraSolution/ExynosCameraSolutionSWVdis.cpp",
+-            "core/src/common_v2/PlugIn/converter/libs/libVDIS/ExynosCameraPlugInConverterVDIS.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_slsi_vendor_tags"), {
+-        true: [
+-            "core/src/common_v2/ExynosCameraVendorTags.cpp",
+-            "hal3/common_v2/Sec/ExynosCameraVendorUtils.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_sensor_listener"), {
+-        true: [
+-            "core/src/common_v2/SensorListener/ExynosCameraSensorListener.cpp",
+-            "core/src/common_v2/SensorListener/ExynosCameraSensorListenerDummy.cpp",
+-            "core/src/common_v2/SensorListener/ExynosCameraSensorListenerASensor.cpp",
+-            "core/src/common_v2/SensorListener/ExynosCameraSensorListenerWrapper.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "use_debug_property"), {
+-        true: [
+-            "core/src/common_v2/ExynosCameraProperty.cpp",
+-            "core/src/common_v2/ExynosCameraLogManager.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_fake"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libFakeFusion/ExynosCameraPlugInConverterFakeFusion.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_arcsoft"), {
+-        true: [
+-            "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusion.cpp",
+-            "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionBokehCapture.cpp",
+-            "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionBokehPreview.cpp",
+-            "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionZoomCapture.cpp",
+-            "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionZoomPreview.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_lls_solution"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libLLS/ExynosCameraPlugInConverterLowLightShot.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_lls_capture"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libhifills/ExynosCameraPlugInConverterHifills.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_capture"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libNoiseEdge/ExynosCameraPlugInConverterHifi.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_combine_plugin"), {
+-        true: [
+-            "core/src/common_v2/PlugIn/converter/libs/libCombine/ExynosCameraPlugInConverterCombine.cpp",
+-            "core/src/common_v2/PlugIn/converter/libs/libCombine/ExynosCameraPlugInConverterCombineReprocessing.cpp",
+-            "core/src/common_v2/PlugIn/converter/libs/libCombine/ExynosCameraPlugInConverterCombinePreview.cpp",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_vpl"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libVPL/ExynosCameraPlugInConverterVPL.cpp" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_lec"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libLEC/ExynosCameraPlugInConverterLEC.cpp" ],
+-        default: [],
+-    }),
++    ],
++    soong_config_variables: {
++        uses_slsi_plugin: {
++            shared_libs: [
++                "libexynoscamera_plugin",
++            ],
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn",
++                "core/src/common_v2/PlugIn/include",
++                "core/src/common_v2/PlugIn/converter",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/ExynosCameraPlugInConverter.cpp",
++                "core/src/common_v2/Pipes2/ExynosCameraPipePlugIn.cpp",
++                "core/src/9xxx/ExynosCameraFactoryPlugIn.cpp",
++            ],
++        },
++        uses_sensor_listener: {
++            shared_libs: [
++                "libhardware",
++                "libsensorndkbridge",
++            ],
++            local_include_dirs: [
++                "core/src/common_v2/SensorListener",
++            ],
++            srcs: [
++                "core/src/common_v2/SensorListener/ExynosCameraSensorListener.cpp",
++                "core/src/common_v2/SensorListener/ExynosCameraSensorListenerDummy.cpp",
++                "core/src/common_v2/SensorListener/ExynosCameraSensorListenerASensor.cpp",
++                "core/src/common_v2/SensorListener/ExynosCameraSensorListenerWrapper.cpp",
++            ],
++        },
++        use_giant_mscl: {
++            shared_libs: [
++                "libgiantmscl",
++            ],
++        },
++        target_soc_base: {
++            local_include_dirs: [
++                "hal3/%s",
++                "hal3/%s/SensorInfos",
++            ],
++            srcs: [
++                "hal3/%s/SensorInfos/ExynosCameraSensorInfo.cpp",
++            ],
++        },
++        uses_p3_in_exif: {
++            local_include_dirs: [
++                "core/src/common_v2/Tuning/P3",
++            ],
++        },
++        uses_camera_solution_vdis: {
++            local_include_dirs: [
++                "hal3/9xxx/ExynosCameraSolution",
++                "core/src/common_v2/PlugIn/converter/libs/libVDIS",
++            ],
++            srcs: [
++                "hal3/9xxx/ExynosCameraSolution/ExynosCameraSolutionSWVdis.cpp",
++                "core/src/common_v2/PlugIn/converter/libs/libVDIS/ExynosCameraPlugInConverterVDIS.cpp",
++            ],
++        },
++        uses_dual_camera_solution_fake: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libFakeFusion",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libFakeFusion/ExynosCameraPlugInConverterFakeFusion.cpp",
++            ],
++        },
++        uses_dual_camera_solution_arcsoft: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusion.cpp",
++                "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionBokehCapture.cpp",
++                "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionBokehPreview.cpp",
++                "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionZoomCapture.cpp",
++                "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion/ExynosCameraPlugInConverterArcsoftFusionZoomPreview.cpp",
++            ],
++        },
++        uses_lls_solution: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libLLS",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libLLS/ExynosCameraPlugInConverterLowLightShot.cpp",
++            ],
++        },
++        uses_hifi_lls_capture: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libhifills",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libhifills/ExynosCameraPlugInConverterHifills.cpp",
++            ],
++        },
++        uses_hifi_capture: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libNoiseEdge",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libNoiseEdge/ExynosCameraPlugInConverterHifi.cpp",
++            ],
++        },
++        uses_combine_plugin: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libCombine",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libCombine/ExynosCameraPlugInConverterCombine.cpp",
++                "core/src/common_v2/PlugIn/converter/libs/libCombine/ExynosCameraPlugInConverterCombineReprocessing.cpp",
++                "core/src/common_v2/PlugIn/converter/libs/libCombine/ExynosCameraPlugInConverterCombinePreview.cpp",
++            ],
++        },
++        uses_exynos_vpl: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libVPL",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libVPL/ExynosCameraPlugInConverterVPL.cpp",
++            ],
++        },
++        uses_exynos_lec: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libLEC",
++            ],
++            srcs: [
++                "core/src/common_v2/PlugIn/converter/libs/libLEC/ExynosCameraPlugInConverterLEC.cpp",
++            ],
++        },
++        use_dual_camera: {
++            srcs: [
++                "core/src/common_v2/Pipes2/ExynosCameraPipeSync.cpp",
++                "core/src/9xxx/ExynosCameraFrameFactoryPreviewDual.cpp",
++                "core/src/9xxx/ExynosCameraFrameReprocessingFactoryDual.cpp",
++            ],
++        },
++        uses_remosaic_sensor: {
++            srcs: [
++                "core/src/9xxx/ExynosCameraFrameReprocessingFactoryRemosaic.cpp",
++            ],
++        },
++        use_pipe_handler: {
++            srcs: [
++                "core/src/common_v2/MCPipes/ExynosCameraPipeHandler.cpp",
++            ],
++        },
++        uses_slsi_vendor_tags: {
++            srcs: [
++                "core/src/common_v2/ExynosCameraVendorTags.cpp",
++                "hal3/common_v2/Sec/ExynosCameraVendorUtils.cpp",
++            ],
++        },
++        use_debug_property: {
++            srcs: [
++                "core/src/common_v2/ExynosCameraProperty.cpp",
++                "core/src/common_v2/ExynosCameraLogManager.cpp",
++            ],
++        },
++    },
+ }
+ 
+-cc_defaults {
++
++a14_exynos_camera_cc_defaults_exynos_camera_defaults {
+     name: "exynos_camera_defaults",
+     relative_install_path: "hw",
+     defaults: ["exynos_camera_cflag_defaults"],
+-
+     shared_libs: [
+         "liblog",
+         "libhardware",
+@@ -519,7 +710,6 @@ cc_defaults {
+         "libexynoscamera3",
+         "libbase",
+     ],
+-
+     include_dirs: [
+         "system/media/camera/include",
+         "system/core/libsync/include",
+@@ -532,7 +722,6 @@ cc_defaults {
+         "frameworks/native/libs/binder/include",
+         "frameworks/native/libs/ui/include",
+     ],
+-
+     local_include_dirs: [
+         "core/src/9xxx",
+         "core/src/common_v2",
+@@ -549,62 +738,84 @@ cc_defaults {
+         "core/src/common_v2/Tuning",
+         "core/src/common_v2/Tuning/SensorGyro",
+         "hal3/common_v2/Sec",
+-    ] + select(soong_config_variable("exynos_camera", "target_soc_base"), {
+-        any @ flag_val: [
+-            "hal3/" + flag_val,
+-            "hal3/" + flag_val + "/SensorInfos",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_p3_in_exif"), {
+-        true: [ "core/src/common_v2/Tuning/P3" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_slsi_plugin"), {
+-        true: [
+-            "core/src/common_v2/PlugIn",
+-            "core/src/common_v2/PlugIn/include",
+-            "core/src/common_v2/PlugIn/converter",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_camera_solution_vdis"), {
+-        true: [
+-            "hal3/9xxx/ExynosCameraSolution",
+-            "core/src/common_v2/PlugIn/converter/libs/libVDIS",
+-        ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_sensor_listener"), {
+-        true: [ "core/src/common_v2/SensorListener" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_fake"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libFakeFusion" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_dual_camera_solution_arcsoft"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_lls_solution"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libLLS" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_lls_capture"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libhifills" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_hifi_capture"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libNoiseEdge" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_combine_plugin"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libCombine" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_vpl"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libVPL" ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "uses_exynos_lec"), {
+-        true: [ "core/src/common_v2/PlugIn/converter/libs/libLEC" ],
+-        default: [],
+-    }),
+-
++    ],
+     srcs: [
+         "core/src/common_v2/ExynosCameraInterface.cpp",
+     ],
++    soong_config_variables: {
++        target_soc_base: {
++            local_include_dirs: [
++                "hal3/%s",
++                "hal3/%s/SensorInfos",
++            ],
++        },
++        uses_p3_in_exif: {
++            local_include_dirs: [
++                "core/src/common_v2/Tuning/P3",
++            ],
++        },
++        uses_slsi_plugin: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn",
++                "core/src/common_v2/PlugIn/include",
++                "core/src/common_v2/PlugIn/converter",
++            ],
++        },
++        uses_camera_solution_vdis: {
++            local_include_dirs: [
++                "hal3/9xxx/ExynosCameraSolution",
++                "core/src/common_v2/PlugIn/converter/libs/libVDIS",
++            ],
++        },
++        uses_sensor_listener: {
++            local_include_dirs: [
++                "core/src/common_v2/SensorListener",
++            ],
++        },
++        uses_dual_camera_solution_fake: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libFakeFusion",
++            ],
++        },
++        uses_dual_camera_solution_arcsoft: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libArcsoftFusion",
++            ],
++        },
++        uses_lls_solution: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libLLS",
++            ],
++        },
++        uses_hifi_lls_capture: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libhifills",
++            ],
++        },
++        uses_hifi_capture: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libNoiseEdge",
++            ],
++        },
++        uses_combine_plugin: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libCombine",
++            ],
++        },
++        uses_exynos_vpl: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libVPL",
++            ],
++        },
++        uses_exynos_lec: {
++            local_include_dirs: [
++                "core/src/common_v2/PlugIn/converter/libs/libLEC",
++            ],
++        },
++    },
+ }
+ 
++
+ soong_config_module_type {
+     name: "camera_cc_library_shared",
+     module_type: "cc_library_shared",
+diff --git a/N23/core/src/common_v2/PlugIn/libs/libCombine/Android.bp b/N23/core/src/common_v2/PlugIn/libs/libCombine/Android.bp
+index cf163b2..a8153cb 100644
+--- a/N23/core/src/common_v2/PlugIn/libs/libCombine/Android.bp
++++ b/N23/core/src/common_v2/PlugIn/libs/libCombine/Android.bp
+@@ -1,15 +1,29 @@
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_combine_preview_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["libexynoscamera_fakefusion", "libfakescenedetect"],
++    properties: ["shared_libs"],
++}
++
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_combine_reprocessing_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["libexynoscamera_fakefusion"],
++    properties: ["shared_libs"],
++}
+ 
+-cc_library_shared {
++
++a14_exynos_camera_cc_library_shared_libexynoscamera_combine_reprocessing_plugin {
+     name: "libexynoscamera_combine_reprocessing_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+         "-Wno-unused-variable",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+@@ -17,15 +31,10 @@ cc_library_shared {
+         "libexynoscamera_plugin",
+         "libexynosutils",
+         "libexynoscamera_fakemultiframe",
+-    ] + select(soong_config_variable("exynos_camera", "libexynoscamera_fakefusion"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     header_libs: [
+         "device_kernel_headers",
+     ],
+-
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/exynos/include",
+@@ -35,28 +44,32 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/libs/libFakeMultiFrame/include",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/libs/libFakeFusion/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInCombine.cpp",
+         "ExynosCameraPlugInCombineReprocessing.cpp",
+     ],
++    soong_config_variables: {
++        libexynoscamera_fakefusion: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
+ 
+-cc_library_shared {
++
++a14_exynos_camera_cc_library_shared_libexynoscamera_combine_preview_plugin {
+     name: "libexynoscamera_combine_preview_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+         "-Wno-unused-variable",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+@@ -64,18 +77,10 @@ cc_library_shared {
+         "libexynoscamera_plugin",
+         "libexynosutils",
+         "libexynoscamera_fakemultiframe",
+-    ] + select(soong_config_variable("exynos_camera", "libexynoscamera_fakefusion"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "libfakescenedetect"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     header_libs: [
+         "device_kernel_headers",
+     ],
+-
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/exynos/include",
+@@ -85,14 +90,25 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/libs/libFakeMultiFrame/include",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/libs/libFakeFusion/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInCombine.cpp",
+         "ExynosCameraPlugInCombinePreview.cpp",
+     ],
++    soong_config_variables: {
++        libexynoscamera_fakefusion: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++        libfakescenedetect: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
+ 
++
+diff --git a/N23/core/src/common_v2/PlugIn/libs/libFakeFusion/Android.bp b/N23/core/src/common_v2/PlugIn/libs/libFakeFusion/Android.bp
+index 32e1684..d9e256e 100644
+--- a/N23/core/src/common_v2/PlugIn/libs/libFakeFusion/Android.bp
++++ b/N23/core/src/common_v2/PlugIn/libs/libFakeFusion/Android.bp
+@@ -1,30 +1,31 @@
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_fakefusion_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["libexynoscamera_fakefusion"],
++    properties: ["shared_libs"],
++}
++
+ 
+-cc_library_shared {
++a14_exynos_camera_cc_library_shared_libexynoscamera_fakefusion_plugin {
+     name: "libexynoscamera_fakefusion_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+         "-Wno-unused-variable",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+         "liblog",
+         "libexynoscamera_plugin",
+         "libexynosutils",
+-    ] + select(soong_config_variable("exynos_camera", "libexynoscamera_fakefusion"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     header_libs: [
+         "device_kernel_headers",
+     ],
+-
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/exynos/include",
+@@ -32,12 +33,18 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInFakeFusion.cpp",
+     ],
++    soong_config_variables: {
++        libexynoscamera_fakefusion: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
++
+diff --git a/N23/core/src/common_v2/PlugIn/libs/libHiFiLLS/Android.bp b/N23/core/src/common_v2/PlugIn/libs/libHiFiLLS/Android.bp
+index f0d05e8..cf6362e 100644
+--- a/N23/core/src/common_v2/PlugIn/libs/libHiFiLLS/Android.bp
++++ b/N23/core/src/common_v2/PlugIn/libs/libHiFiLLS/Android.bp
+@@ -1,15 +1,21 @@
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_hifills_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["libhifills", "libenf"],
++    properties: ["shared_libs"],
++}
++
+ 
+-cc_library_shared {
++a14_exynos_camera_cc_library_shared_libexynoscamera_hifills_plugin {
+     name: "libexynoscamera_hifills_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+         "-Wno-unused-variable",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+@@ -17,18 +23,10 @@ cc_library_shared {
+         "libexynoscamera_plugin",
+         "libexynosutils",
+         "libsensorndkbridge",
+-    ] + select(soong_config_variable("exynos_camera", "libhifills"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }) + select(soong_config_variable("exynos_camera", "libenf"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     header_libs: [
+         "device_kernel_headers",
+     ],
+-
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/exynos/include",
+@@ -36,12 +34,23 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInHiFiLLS.cpp",
+     ],
++    soong_config_variables: {
++        libhifills: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++        libenf: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
++
+diff --git a/N23/core/src/common_v2/PlugIn/libs/libLEC/Android.bp b/N23/core/src/common_v2/PlugIn/libs/libLEC/Android.bp
+index 35fa0c0..0333375 100644
+--- a/N23/core/src/common_v2/PlugIn/libs/libLEC/Android.bp
++++ b/N23/core/src/common_v2/PlugIn/libs/libLEC/Android.bp
+@@ -1,26 +1,28 @@
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_exynoslec_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["libaddbayer"],
++    properties: ["shared_libs"],
++}
++
+ 
+-cc_library_shared {
++a14_exynos_camera_cc_library_shared_libexynoscamera_exynoslec_plugin {
+     name: "libexynoscamera_exynoslec_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+         "-Wno-unused-variable",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+         "liblog",
+         "libexynoscamera_plugin",
+         "libexynosutils",
+-    ] + select(soong_config_variable("exynos_camera", "libaddbayer"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/graphics/base/libion/include",
+@@ -29,12 +31,18 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInLEC.cpp",
+     ],
++    soong_config_variables: {
++        libaddbayer: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
++
+diff --git a/N23/core/src/common_v2/PlugIn/libs/libLLS/Android.bp b/N23/core/src/common_v2/PlugIn/libs/libLLS/Android.bp
+index 008abd4..63ffc55 100644
+--- a/N23/core/src/common_v2/PlugIn/libs/libLLS/Android.bp
++++ b/N23/core/src/common_v2/PlugIn/libs/libLLS/Android.bp
+@@ -1,30 +1,31 @@
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_lowlightshot_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["liblowlightshot"],
++    properties: ["shared_libs"],
++}
++
+ 
+-cc_library_shared {
++a14_exynos_camera_cc_library_shared_libexynoscamera_lowlightshot_plugin {
+     name: "libexynoscamera_lowlightshot_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+         "-Wno-unused-variable",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+         "liblog",
+         "libexynoscamera_plugin",
+         "libexynosutils",
+-    ] + select(soong_config_variable("exynos_camera", "liblowlightshot"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     header_libs: [
+         "device_kernel_headers",
+     ],
+-
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/exynos/include",
+@@ -32,12 +33,18 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInLowLightShot.cpp",
+     ],
++    soong_config_variables: {
++        liblowlightshot: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
++
+diff --git a/N23/core/src/common_v2/PlugIn/libs/libNoiseEdge/Android.bp b/N23/core/src/common_v2/PlugIn/libs/libNoiseEdge/Android.bp
+index 8ad7f91..087a873 100644
+--- a/N23/core/src/common_v2/PlugIn/libs/libNoiseEdge/Android.bp
++++ b/N23/core/src/common_v2/PlugIn/libs/libNoiseEdge/Android.bp
+@@ -1,8 +1,15 @@
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_hifi_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["libyuvrepro"],
++    properties: ["shared_libs"],
++}
++
+ 
+-cc_library_shared {
++a14_exynos_camera_cc_library_shared_libexynoscamera_hifi_plugin {
+     name: "libexynoscamera_hifi_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+@@ -10,22 +17,16 @@ cc_library_shared {
+         "-Wno-unused-variable",
+         "-Wno-macro-redefined",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+         "liblog",
+         "libexynoscamera_plugin",
+         "libexynosutils",
+-    ] + select(soong_config_variable("exynos_camera", "libyuvrepro"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     header_libs: [
+         "device_kernel_headers",
+     ],
+-
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/exynos/include",
+@@ -33,12 +34,18 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInHiFi.cpp",
+     ],
++    soong_config_variables: {
++        libyuvrepro: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
++
+diff --git a/N23/core/src/common_v2/PlugIn/libs/libVDIS/Android.bp b/N23/core/src/common_v2/PlugIn/libs/libVDIS/Android.bp
+index 69ef5e1..b6b3e16 100644
+--- a/N23/core/src/common_v2/PlugIn/libs/libVDIS/Android.bp
++++ b/N23/core/src/common_v2/PlugIn/libs/libVDIS/Android.bp
+@@ -1,15 +1,21 @@
++soong_config_module_type {
++    name: "a14_exynos_camera_cc_library_shared_libexynoscamera_vdis_plugin",
++    module_type: "cc_library_shared",
++    config_namespace: "exynos_camera",
++    value_variables: ["libvdis"],
++    properties: ["shared_libs"],
++}
++
+ 
+-cc_library_shared {
++a14_exynos_camera_cc_library_shared_libexynoscamera_vdis_plugin {
+     name: "libexynoscamera_vdis_plugin",
+     proprietary: true,
+-
+     cflags: [
+         "-Wno-unused-parameter",
+         "-Wno-error=date-time",
+         "-Wno-overloaded-virtual",
+         "-Wno-unused-variable",
+     ],
+-
+     shared_libs: [
+         "libutils",
+         "libcutils",
+@@ -17,15 +23,10 @@ cc_library_shared {
+         "libexynoscamera_plugin",
+         "libexynosutils",
+         "libsensorndkbridge",
+-    ] + select(soong_config_variable("exynos_camera", "libvdis"), {
+-        any @ flag_val: [ flag_val ],
+-        default: [],
+-    }),
+-
++    ],
+     header_libs: [
+         "device_kernel_headers",
+     ],
+-
+     include_dirs: [
+         "system/core/libcutils/include",
+         "hardware/samsung_slsi-linaro/exynos/include",
+@@ -33,12 +34,18 @@ cc_library_shared {
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn",
+         "hardware/samsung_slsi-linaro/camera/N23/core/src/common_v2/PlugIn/include",
+     ],
+-
+     local_include_dirs: [
+         "include",
+     ],
+-
+     srcs: [
+         "ExynosCameraPlugInVDIS.cpp",
+     ],
++    soong_config_variables: {
++        libvdis: {
++            shared_libs: [
++                "%s",
++            ],
++        },
++    },
+ }
++
