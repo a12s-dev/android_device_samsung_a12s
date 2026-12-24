@@ -44,3 +44,4 @@ apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0013-graphics-libscaler
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0014-graphics-libhwjpeg-giantmscl-to-bp.patch"
 apply_one "hardware/samsung" "$HERE/0015-hardware-samsung-drop-source-libsecril-client.patch"
 apply_one "hardware/samsung_slsi-linaro/config" "$HERE/0016-config-a14-enable-universal3830-hwc3-gralloc4.patch"
+apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0017-exynos-a14-add-cpboot-v3-and-audio-name.patch"
