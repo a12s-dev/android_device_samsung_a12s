@@ -1,5 +1,5 @@
 diff --git a/include/exynos_v4l2.h b/include/exynos_v4l2.h
-index 262cc1f..e08c817 100644
+index 262cc1f..8666d41 100644
 --- a/include/exynos_v4l2.h
 +++ b/include/exynos_v4l2.h
 @@ -41,7 +41,7 @@ extern "C" {
@@ -11,6 +11,15 @@ index 262cc1f..e08c817 100644
  
  /*! \ingroup exynos_v4l2 */
  int exynos_v4l2_open(const char *filename, int oflag, ...);
+@@ -127,7 +127,7 @@ int exynos_subdev_s_frame_interval(int fd, struct v4l2_subdev_frame_interval *fr
+ int exynos_subdev_enum_mbus_code(int fd, struct v4l2_subdev_mbus_code_enum *mbus_code_enum);
+ 
+ /* MEDIA CONTORLLER */
+-#include <media.h>
++#include <linux/media.h>
+ 
+ /*! media_link
+  * \ingroup exynos_v4l2
 diff --git a/include/s5p_fimc_v4l2.h b/include/s5p_fimc_v4l2.h
 index d0c5d5f..1b46462 100644
 --- a/include/s5p_fimc_v4l2.h
