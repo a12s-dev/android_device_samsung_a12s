@@ -42,3 +42,4 @@ apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0011-camera-n23-a14-soong
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0012-exynos-convert-needed-libs-to-bp.patch"
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0013-graphics-libscaler-to-bp.patch"
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0014-graphics-libhwjpeg-giantmscl-to-bp.patch"
+apply_one "hardware/samsung" "$HERE/0015-hardware-samsung-drop-source-libsecril-client.patch"

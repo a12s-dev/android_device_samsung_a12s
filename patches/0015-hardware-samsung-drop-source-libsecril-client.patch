@@ -1,0 +1,14 @@
+diff --git a/ril/Android.mk b/ril/Android.mk
+index 0b76b81..5f7fab6 100644
+--- a/ril/Android.mk
++++ b/ril/Android.mk
+@@ -26,7 +26,8 @@ endif
+ endif
+ 
+ # ril client
+-SECRIL_CLIENT_DIRS := libsecril-client libsecril-client-sap
++# libsecril-client is provided by the prebuilt vendor blob on a12s
++SECRIL_CLIENT_DIRS := libsecril-client-sap
+ include $(foreach client_dirs,$(SECRIL_CLIENT_DIRS),$(RIL_PATH)/$(client_dirs)/Android.mk)
+ 
+ endif
