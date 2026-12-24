@@ -1,0 +1,17 @@
+diff --git a/telephony/common/com/android/internal/telephony/TelephonyPermissions.java b/telephony/common/com/android/internal/telephony/TelephonyPermissions.java
+index 86eed2f6a090..784a69d40d93 100644
+--- a/telephony/common/com/android/internal/telephony/TelephonyPermissions.java
++++ b/telephony/common/com/android/internal/telephony/TelephonyPermissions.java
+@@ -935,4 +935,12 @@ public final class TelephonyPermissions {
+                 || checkCallingOrSelfReadPhoneNumber(context, subId, callingPackage,
+                 callingFeatureId, message));
+     }
++
++    /**
++     * @return true if the specified {@code uid} is for a SHELL process, no matter if runs
++     * as system user or not.
++     */
++    public static boolean isShell(int uid) {
++        return UserHandle.isSameApp(uid, Process.SHELL_UID);
++    }
+ }
