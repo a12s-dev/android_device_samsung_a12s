@@ -28,3 +28,15 @@ index db9a833..a9d09e5 100644
  TARGET_RUNNING_WITHOUT_SYNC_FRAMEWORK := false
  BOARD_HDMI_INCAPABLE := true
  TARGET_USES_HWC2 := true
+diff --git a/config.mk b/config.mk
+index 8270c32..e892a00 100644
+--- a/config.mk
++++ b/config.mk
+@@ -15,6 +15,7 @@
+ #
+ 
+ PRODUCT_SOONG_NAMESPACES += \
++    hardware/samsung_slsi-linaro/codec2 \
+     hardware/samsung_slsi-linaro/exynos \
+     hardware/samsung_slsi-linaro/exynos5 \
+     hardware/samsung_slsi-linaro/graphics \
