@@ -39,3 +39,4 @@ else
 fi
 
 apply_one "hardware/samsung_slsi/scsc_wifibt/wifi_hal" "$HERE/0007-wifi-hal-slsi-fix-lls-peer-bssload-and-bounds.patch"
+apply_one "hardware/samsung" "$HERE/0008-hardware-samsung-disable-lineage-sdk-apps.patch"
