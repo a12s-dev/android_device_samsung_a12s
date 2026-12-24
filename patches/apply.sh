@@ -22,10 +22,17 @@ apply_one() {
 
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0003-hwc3-fix-brightness-underflow.patch"
 apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0004-camera-n23-a12s-gc5035-sr846.patch"
-apply_one "packages/apps/Aperture" "$HERE/0005-aperture-mfnr-ltm-low-fps.patch"
+
+# 0005 targets LineageOS 23.2+ Aperture (models/Camera.kt); skip on lineage-22.2
+if [ -f "$ROOT/packages/apps/Aperture/app/src/main/java/org/lineageos/aperture/models/Camera.kt" ]; then
+    apply_one "packages/apps/Aperture" "$HERE/0005-aperture-mfnr-ltm-low-fps.patch"
+else
+    echo "Skipping (lineage-22.2 Aperture layout): 0005-aperture-mfnr-ltm-low-fps.patch"
+fi
 
 # A15 system/libbase already provides Trim(const std::string&); only patch if absent
-if [ -f "$ROOT/system/libbase/include/android-base/strings.h" ] &&    grep -q 'Trim(const std::string&' "$ROOT/system/libbase/include/android-base/strings.h"; then
+if [ -f "$ROOT/system/libbase/include/android-base/strings.h" ] && \
+   grep -q 'Trim(const std::string&' "$ROOT/system/libbase/include/android-base/strings.h"; then
     echo "Skipping (already present in A15): 0006-libbase-trim-string-compat.patch"
 else
     apply_one "system/libbase" "$HERE/0006-libbase-trim-string-compat.patch"
