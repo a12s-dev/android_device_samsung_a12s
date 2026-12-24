@@ -1,8 +1,19 @@
 diff --git a/config/common.mk b/config/common.mk
-index 812a9f03..10325842 100644
+index 812a9f03..c3db6a39 100644
 --- a/config/common.mk
 +++ b/config/common.mk
-@@ -138,9 +138,7 @@ PRODUCT_PACKAGES += \
+@@ -128,9 +128,7 @@ endif
+ # Bootanimation
+ include vendor/aosp/config/bootanimation.mk
+ 
+-# BtHelper
+-PRODUCT_PACKAGES += \
+-    BtHelper
++# BtHelper (dropped on a14: missing hiddenapibypass custom sdk)
+ 
+ # Charger
+ PRODUCT_PACKAGES += \
+@@ -138,9 +136,7 @@ PRODUCT_PACKAGES += \
      product_charger_res_images \
      product_charger_res_images_vendor
  
