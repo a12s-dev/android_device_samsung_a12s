@@ -2,7 +2,7 @@ diff --git a/exynos850/libhwc2.1/DeconHeader.h b/exynos850/libhwc2.1/DeconHeader
 index 1234567..abcdef0 100644
 --- a/exynos850/libhwc2.1/DeconHeader.h
 +++ b/exynos850/libhwc2.1/DeconHeader.h
-@@ -117,9 +117,16 @@ struct decon_win_config {
+@@ -117,9 +117,15 @@ struct decon_win_config {
    bool protection;
    bool compression;
  };
