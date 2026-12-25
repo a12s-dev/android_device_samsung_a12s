@@ -1,0 +1,69 @@
+diff --git a/Tethering/Android.bp b/Tethering/Android.bp
+index 4cff456974..2c7b8686f5 100644
+--- a/Tethering/Android.bp
++++ b/Tethering/Android.bp
+@@ -48,7 +48,6 @@ java_defaults {
+         "net-utils-device-common-netlink",
+         "netd-client",
+         "tetheringstatsprotos",
+-        "org.lineageos.platform.lineagesettings",
+     ],
+     libs: [
+         "framework-connectivity",
+diff --git a/Tethering/src/com/android/networkstack/tethering/Tethering.java b/Tethering/src/com/android/networkstack/tethering/Tethering.java
+index 81baa8e28c..a2dfa3b47b 100644
+--- a/Tethering/src/com/android/networkstack/tethering/Tethering.java
++++ b/Tethering/src/com/android/networkstack/tethering/Tethering.java
+@@ -162,8 +162,6 @@ import java.util.concurrent.RejectedExecutionException;
+ import java.util.concurrent.TimeUnit;
+ import java.util.concurrent.atomic.AtomicReference;
+ 
+-import lineageos.providers.LineageSettings;
+-
+ /**
+  *
+  * This class holds much of the business logic to allow Android devices
+@@ -453,17 +451,6 @@ public class Tethering {
+         }
+ 
+         startTrackDefaultNetwork();
+-
+-        // Listen for allowing tethering upstream via VPN settings changes
+-        final ContentObserver vpnSettingObserver = new ContentObserver(mHandler) {
+-            @Override
+-            public void onChange(boolean self) {
+-                // Reconsider tethering upstream
+-                mTetherMainSM.sendMessage(TetherMainSM.CMD_UPSTREAM_CHANGED);
+-            }
+-        };
+-        mContext.getContentResolver().registerContentObserver(LineageSettings.Secure.getUriFor(
+-                LineageSettings.Secure.TETHERING_ALLOW_VPN_UPSTREAMS), false, vpnSettingObserver);
+     }
+ 
+     private class TetheringThreadExecutor implements Executor {
+diff --git a/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java b/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java
+index da9f8c941e..d2bc2c7a84 100644
+--- a/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java
++++ b/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java
+@@ -55,8 +55,6 @@ import java.util.HashSet;
+ import java.util.Objects;
+ import java.util.Set;
+ 
+-import lineageos.providers.LineageSettings;
+-
+ 
+ /**
+  * A class to centralize all the network and link properties information
+@@ -328,12 +326,6 @@ public class UpstreamNetworkMonitor {
+      * Returns null if no current upstream is available.
+      */
+     public UpstreamNetworkState getCurrentPreferredUpstream() {
+-        // Use VPN upstreams if hotspot settings allow.
+-        if (mVpnInternetNetwork != null &&
+-                LineageSettings.Secure.getInt(mContext.getContentResolver(),
+-                        LineageSettings.Secure.TETHERING_ALLOW_VPN_UPSTREAMS, 0) == 1) {
+-            return mNetworkMap.get(mVpnInternetNetwork);
+-        }
+         final UpstreamNetworkState dfltState = (mDefaultInternetNetwork != null)
+                 ? mNetworkMap.get(mDefaultInternetNetwork)
+                 : null;

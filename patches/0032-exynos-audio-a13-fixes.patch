@@ -1,0 +1,13 @@
+diff --git a/libaudio/audiohal_comv1/common_audiohal/audio_hw.c b/libaudio/audiohal_comv1/common_audiohal/audio_hw.c
+index d9181d5..bd6807b 100644
+--- a/libaudio/audiohal_comv1/common_audiohal/audio_hw.c
++++ b/libaudio/audiohal_comv1/common_audiohal/audio_hw.c
+@@ -524,7 +524,7 @@ device_type get_device_id(struct audio_device *adev, audio_devices_t devices)
+             return get_indevice_id_from_outdevice(adev,
+                        get_device_id(adev, adev->primary_output->common.requested_devices));
+         } else {
+-            switch (devices) {
++            switch ((uint32_t)devices) {
+                 case AUDIO_DEVICE_OUT_EARPIECE:
+                     ret = DEVICE_HANDSET;
+                     break;

@@ -27,6 +27,18 @@ index 455692a..0000000
 -        proguard_flags_files: ["proguard.flags"],
 -    },
 -}
+diff --git a/Android.mk b/Android.mk
+index fc3385b..9a97515 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -37,7 +37,6 @@ endif
+ 
+ ifeq ($(BOARD_VENDOR),samsung)
+ include $(SAM_ROOT)/audio/Android.mk
+-include $(SAM_ROOT)/doze/Android.mk
+ include $(SAM_ROOT)/hidl/Android.mk
+ include $(SAM_ROOT)/modemloader/Android.mk
+ include $(SAM_ROOT)/ril/Android.mk
 diff --git a/doze/Android.mk b/doze/Android.mk
 deleted file mode 100644
 index 0907260..0000000
