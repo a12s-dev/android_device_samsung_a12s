@@ -1,0 +1,46 @@
+diff --git a/base/libhwjpeg/ExynosJpegEncoderForCamera.cpp b/base/libhwjpeg/ExynosJpegEncoderForCamera.cpp
+index e0fe98e..0992a93 100644
+--- a/base/libhwjpeg/ExynosJpegEncoderForCamera.cpp
++++ b/base/libhwjpeg/ExynosJpegEncoderForCamera.cpp
+@@ -450,7 +450,7 @@ int ExynosJpegEncoderForCamera::encode(int *size, exif_attribute_t *exifInfo,
+ 
+     ssize_t mainlen = GetCompressor().Compress(&thumblen, block_mode);
+     if (mainlen < 0) {
+-        ALOGE("Error occured while JPEG compression: %zd", mainlen);
++        ALOGE("Error occured while JPEG compression: %ld", (long)mainlen);
+         return -1;
+     }
+ 
+@@ -802,8 +802,8 @@ size_t ExynosJpegEncoderForCamera::CompressThumbnailOnly(size_t limit, int quali
+         if (static_cast<size_t>(thumbsize) > limit) {
+             quality = min(50, quality - 10);
+             ALOGI_IF(quality >= 20,
+-                     "Too large thumbnail stream size %zu. Retrying with quality factor %d...",
+-                     thumbsize, quality);
++                     "Too large thumbnail stream size %lu. Retrying with quality factor %d...",
++                     (unsigned long)thumbsize, quality);
+         } else {
+             return thumbsize;
+         }
+diff --git a/base/libhwjpeg/hwjpeg-base.cpp b/base/libhwjpeg/hwjpeg-base.cpp
+index e593c02..8ffb403 100644
+--- a/base/libhwjpeg/hwjpeg-base.cpp
++++ b/base/libhwjpeg/hwjpeg-base.cpp
+@@ -119,7 +119,7 @@ bool WriteToFile(const char *path, const char *data, size_t len)
+         return false;
+     }
+ 
+-    ALOGI("%zu/%zu bytes from ptr %p are written to '%s'", written, len, data, path);
++    ALOGI("%ld/%lu bytes from ptr %p are written to '%s'", (long)written, (unsigned long)len, data, path);
+ 
+     return true;
+ }
+@@ -143,7 +143,7 @@ bool WriteToFile(const char *path, int dmabuf, size_t len)
+     if (written < 0)
+         ALOGERR("Failed to write %zu bytes to '%s'", len, path);
+     else
+-        ALOGI("%zu/%zu bytes from dmabuf fd %d are written to '%s'", written, len, dmabuf, path);
++        ALOGI("%ld/%lu bytes from dmabuf fd %d are written to '%s'", (long)written, (unsigned long)len, dmabuf, path);
+ 
+     munmap(p, len);
+     close(fd);
