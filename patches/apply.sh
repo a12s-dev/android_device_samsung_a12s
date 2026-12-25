@@ -57,3 +57,4 @@ apply_one "hardware/samsung_slsi-linaro/interfaces" "$HERE/0029-interfaces-drop-
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0030-exynos-drop-duplicate-audioproxy.patch"
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0031-graphics-hwc-use-gralloc4-allocator.patch"
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0032-exynos-audio-a13-fixes.patch"
+apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0033-camera-drop-unused-hal-getcameraid-decl.patch"

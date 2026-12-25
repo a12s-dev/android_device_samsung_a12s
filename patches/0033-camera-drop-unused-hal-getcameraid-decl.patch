@@ -1,0 +1,13 @@
+diff --git a/N23/core/src/common_v2/ExynosCameraInterface.h b/N23/core/src/common_v2/ExynosCameraInterface.h
+index 2f4aef5..9b21d0b 100644
+--- a/N23/core/src/common_v2/ExynosCameraInterface.h
++++ b/N23/core/src/common_v2/ExynosCameraInterface.h
+@@ -66,8 +66,6 @@ static inline ExynosCamera *obj(const struct camera3_device *dev)
+     return reinterpret_cast<ExynosCamera *>(dev->priv);
+ };
+ 
+-static int HAL_getCameraId(cameraId_Info *camIdInfo);
+-
+ /**
+  * Open camera device
+  */
