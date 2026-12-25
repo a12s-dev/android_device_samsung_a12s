@@ -1,0 +1,30 @@
+diff --git a/products/gms.mk b/products/gms.mk
+index 2efe644..c81d367 100644
+--- a/products/gms.mk
++++ b/products/gms.mk
+@@ -18,12 +18,7 @@ ifeq ($(strip $(WITH_GMS)),true)
+ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
+     system/etc/permissions/privapp-permissions-google.xml
+ 
+-# System overlays
+-PRODUCT_PACKAGES += \
+-    AndroidOverlay \
+-    Launcher3Overlay \
+-    SettingsOverlay \
+-    SystemUIOverlay
++# System overlays (rising fifteen does not include extracted rro overlays)
+ 
+ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
+     system/apex/com.google.android.extservices.apex \
+@@ -63,10 +58,7 @@ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
+     system/priv-app/GooglePackageInstaller/GooglePackageInstaller.apk \
+     system/priv-app/TagGoogle/TagGoogle.apk
+ 
+-# GMS RRO overlay
+-PRODUCT_PACKAGES += \
+-    GoogleSettingsOverlay \
+-    PixelSetupWizardStringsOverlay
++# GMS RRO overlay (rising fifteen does not include extracted rro overlays)
+ 
+ # SetupWizard Props
+ PRODUCT_PRODUCT_PROPERTIES += \
