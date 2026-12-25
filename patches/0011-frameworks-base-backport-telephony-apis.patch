@@ -1,0 +1,45 @@
+diff --git a/telephony/common/com/android/internal/telephony/TelephonyPermissions.java b/telephony/common/com/android/internal/telephony/TelephonyPermissions.java
+index 66d75f780fbe..c581a7b6a595 100644
+--- a/telephony/common/com/android/internal/telephony/TelephonyPermissions.java
++++ b/telephony/common/com/android/internal/telephony/TelephonyPermissions.java
+@@ -923,4 +923,12 @@ public final class TelephonyPermissions {
+         return UserHandle.isSameApp(uid, Process.ROOT_UID) || UserHandle.isSameApp(uid,
+                 Process.SHELL_UID);
+     }
++
++    /**
++     * @return true if the specified {@code uid} is for a SHELL process, no matter if runs
++     * as system user or not.
++     */
++    public static boolean isShell(int uid) {
++        return UserHandle.isSameApp(uid, Process.SHELL_UID);
++    }
+ }
+diff --git a/telephony/java/android/telephony/TelephonyManager.java b/telephony/java/android/telephony/TelephonyManager.java
+index 7e87ecd9c12d..0ef5855b9365 100644
+--- a/telephony/java/android/telephony/TelephonyManager.java
++++ b/telephony/java/android/telephony/TelephonyManager.java
+@@ -18461,6 +18461,23 @@ public class TelephonyManager {
+         }
+     }
+ 
++    /**
++     * Get the modem service name.
++     * @return the service name of the modem service which bind to.
++     * @hide
++     */
++    public String getModemService() {
++        try {
++            ITelephony telephony = getITelephony();
++            if (telephony != null) {
++                return telephony.getModemService();
++            }
++        } catch (RemoteException ex) {
++            Rlog.e(TAG, "getModemService RemoteException", ex);
++        }
++        return null;
++    }
++
+     /**
+      * The unattended reboot was prepared successfully.
+      * @hide
