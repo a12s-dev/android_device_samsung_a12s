@@ -1,0 +1,62 @@
+diff --git a/packages/AdvancedDisplay/Android.bp b/packages/AdvancedDisplay/Android.bp
+deleted file mode 100644
+index 0b08da1..0000000
+--- a/packages/AdvancedDisplay/Android.bp
++++ /dev/null
+@@ -1,23 +0,0 @@
+-//
+-// Copyright (C) 2020-2021 The LineageOS Project
+-//
+-// SPDX-License-Identifier: Apache-2.0
+-//
+-
+-android_app {
+-    name: "AdvancedDisplay",
+-
+-    srcs: ["src/**/*.java"],
+-
+-    certificate: "platform",
+-    platform_apis: true,
+-
+-    static_libs: [
+-        "org.lineageos.platform.internal",
+-        "org.lineageos.settings.resources",
+-    ],
+-
+-    optimize: {
+-        proguard_flags_files: ["proguard.flags"],
+-    },
+-}
+diff --git a/packages/Doze/Android.bp b/packages/Doze/Android.bp
+deleted file mode 100644
+index 46ae0eb..0000000
+--- a/packages/Doze/Android.bp
++++ /dev/null
+@@ -1,27 +0,0 @@
+-//
+-// Copyright (C) 2024 The Pixel Experience Project
+-//
+-// SPDX-License-Identifier: Apache-2.0
+-//
+-
+-android_app {
+-    name: "SamsungDoze",
+-    defaults: ["SettingsLibDefaults"],
+-
+-    srcs: ["src/**/*.java"],
+-
+-    certificate: "platform",
+-    platform_apis: true,
+-    system_ext_specific: true,
+-
+-    static_libs: [
+-        "androidx.window.extensions",
+-        "androidx.window.sidecar",
+-        "org.lineageos.platform.internal",
+-        "org.lineageos.settings.resources",
+-    ],
+-
+-    optimize: {
+-        proguard_flags_files: ["proguard.flags"],
+-    },
+-}
