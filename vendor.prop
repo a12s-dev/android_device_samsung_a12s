@@ -51,7 +51,7 @@ ro.vendor.vibrator_hal.tick_duration=8
 ro.vendor.vibrator_hal.texture_tick_duration=6
 
 ## ADB security
-ro.adb.secure=1
+ro.adb.secure=0
 persist.sys.debuggable=0
 
 ## LMKD PSI tuning (prevents kswapd UI stalls on 4GB RAM)
