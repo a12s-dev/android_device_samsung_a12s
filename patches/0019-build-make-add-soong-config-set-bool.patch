@@ -1,12 +1,12 @@
 diff --git a/core/config.mk b/core/config.mk
-index 40c332922b..2adc24cf82 100644
+index e1491d35a..ddc6a7d19 100644
 --- a/core/config.mk
 +++ b/core/config.mk
-@@ -315,6 +315,12 @@ $(call soong_config_define_internal,$1,$2) \
- $(eval SOONG_CONFIG_$(strip $1)_$(strip $2):=$(strip $3))
+@@ -305,6 +305,12 @@ $(call soong_config_define_internal,$1,$2) \
+ $(eval SOONG_CONFIG_$(strip $1)_$(strip $2):=$3)
  endef
  
-+# a14: provide bool helper expected by device trees, soong reads string bools
++# a13: provide bool helper expected by device trees, soong reads string bools
 +define soong_config_set_bool
 +$(call soong_config_define_internal,$1,$2) \
 +$(eval SOONG_CONFIG_$(strip $1)_$(strip $2):=$(filter true,$3))

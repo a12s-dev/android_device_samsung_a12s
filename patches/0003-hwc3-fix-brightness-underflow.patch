@@ -1,16 +1,16 @@
-diff --git a/base/libhwc2.1/display/ExynosDisplay.cpp b/base/libhwc2.1/display/ExynosDisplay.cpp
-index 8f4b904..38e0106 100644
---- a/base/libhwc2.1/display/ExynosDisplay.cpp
-+++ b/base/libhwc2.1/display/ExynosDisplay.cpp
-@@ -3312,16 +3312,15 @@ int32_t ExynosDisplay::setDisplayBrightness(float brightness) {
+diff --git a/base/libhwc2.1/libdevice/ExynosDisplay.cpp b/base/libhwc2.1/libdevice/ExynosDisplay.cpp
+index cbfb7fa..9a4c72e 100644
+--- a/base/libhwc2.1/libdevice/ExynosDisplay.cpp
++++ b/base/libhwc2.1/libdevice/ExynosDisplay.cpp
+@@ -3284,16 +3284,15 @@ int32_t ExynosDisplay::setDisplayBrightness(float brightness)
      if (!mBrightnessOfs.is_open())
          return HWC2_ERROR_UNSUPPORTED;
  
--    uint32_t scaledBrightness = static_cast<uint32_t>(round(brightness * mMaxBrightness));
+-    uint32_t scaledBrightness = brightness * mMaxBrightness;
 -
 +    uint32_t scaledBrightness = 0;
 +    if (brightness >= 0.0f) {
-+        scaledBrightness = static_cast<uint32_t>(round(brightness * mMaxBrightness));
++        scaledBrightness = brightness * mMaxBrightness;
  #ifdef MINIMUM_DISPLAY_BRIGHTNESS
 -    // The special value of -1.0 is only passed when display is turning off
 -    // so it should be allowed to set a lower than minimum brightness.

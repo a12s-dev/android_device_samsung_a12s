@@ -1,15 +1,17 @@
 diff --git a/BoardConfig850.mk b/BoardConfig850.mk
-index db9a833..a9d09e5 100644
+index b7d5639..539c5a1 100644
 --- a/BoardConfig850.mk
 +++ b/BoardConfig850.mk
-@@ -14,12 +14,14 @@
+@@ -14,14 +14,16 @@
  # limitations under the License.
  #
  
 -TARGET_LINUX_KERNEL_VERSION := 4.14
 +TARGET_LINUX_KERNEL_VERSION := 4.19
 +
-+TARGET_SOC_BASE := exynos3830
++TARGET_SOC_BASE := exynos850
+ 
+ include hardware/samsung_slsi-linaro/config/BoardConfigCommon.mk
  
  USE_OPENGL_RENDERER := true
  NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
@@ -19,7 +21,7 @@ index db9a833..a9d09e5 100644
  BOARD_USES_ALIGN_RESTRICTION := true
  BOARD_USES_ALIGN_RESTRICTION := true
  
-@@ -50,7 +52,7 @@ BOARD_USE_SOUNDTRIGGER_HAL := false
+@@ -52,7 +54,7 @@ BOARD_USE_SOUNDTRIGGER_HAL := false
  BOARD_USE_SOUNDTRIGGER_HAL_MMAP := false
  
  # HWComposer
@@ -29,14 +31,31 @@ index db9a833..a9d09e5 100644
  BOARD_HDMI_INCAPABLE := true
  TARGET_USES_HWC2 := true
 diff --git a/config.mk b/config.mk
-index 8270c32..e892a00 100644
---- a/config.mk
+new file mode 100644
+index 0000000..e892a00
+--- /dev/null
 +++ b/config.mk
-@@ -15,6 +15,7 @@
- #
- 
- PRODUCT_SOONG_NAMESPACES += \
+@@ -0,0 +1,23 @@
++#
++# Copyright (C) 2024 The LineageOS Project
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#      http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++#
++
++PRODUCT_SOONG_NAMESPACES += \
 +    hardware/samsung_slsi-linaro/codec2 \
-     hardware/samsung_slsi-linaro/exynos \
-     hardware/samsung_slsi-linaro/exynos5 \
-     hardware/samsung_slsi-linaro/graphics \
++    hardware/samsung_slsi-linaro/exynos \
++    hardware/samsung_slsi-linaro/exynos5 \
++    hardware/samsung_slsi-linaro/graphics \
++    hardware/samsung_slsi-linaro/interfaces \
++    hardware/samsung_slsi-linaro/openmax

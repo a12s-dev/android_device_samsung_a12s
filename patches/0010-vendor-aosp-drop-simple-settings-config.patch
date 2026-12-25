@@ -1,26 +1,16 @@
 diff --git a/config/common.mk b/config/common.mk
-index 812a9f03..c3db6a39 100644
+index f93ebff6..7efe5525 100644
 --- a/config/common.mk
 +++ b/config/common.mk
-@@ -128,9 +128,7 @@ endif
- # Bootanimation
- include vendor/aosp/config/bootanimation.mk
+@@ -114,10 +114,7 @@ SYSTEMUI_OPTIMIZE_JAVA ?= true
+ # Disable vendor restrictions
+ PRODUCT_RESTRICT_VENDOR_FILES := false
  
 -# BtHelper
 -PRODUCT_PACKAGES += \
 -    BtHelper
-+# BtHelper (dropped on a14: missing hiddenapibypass custom sdk)
- 
+-
++# BtHelper (dropped: missing hiddenapibypass custom sdk)
  # Charger
  PRODUCT_PACKAGES += \
-@@ -138,9 +136,7 @@ PRODUCT_PACKAGES += \
-     product_charger_res_images \
-     product_charger_res_images_vendor
- 
--# Config
--PRODUCT_PACKAGES += \
--    SimpleSettingsConfig
-+# Config (SimpleSettingsConfig needs lineage-sdk, which pixelos does not ship)
- 
- # Extra tools
- PRODUCT_PACKAGES += \
+     product_charger_res_images

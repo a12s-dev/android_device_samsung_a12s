@@ -27,37 +27,41 @@ index 455692a..0000000
 -        proguard_flags_files: ["proguard.flags"],
 -    },
 -}
-diff --git a/doze/Android.bp b/doze/Android.bp
+diff --git a/doze/Android.mk b/doze/Android.mk
 deleted file mode 100644
-index a719893..0000000
---- a/doze/Android.bp
+index 0907260..0000000
+--- a/doze/Android.mk
 +++ /dev/null
-@@ -1,28 +0,0 @@
--//
--// Copyright (C) 2024 The Pixel Experience Project
--//
--// SPDX-License-Identifier: Apache-2.0
--//
+@@ -1,32 +0,0 @@
+-LOCAL_PATH:= $(call my-dir)
+-include $(CLEAR_VARS)
 -
--android_app {
--    name: "SamsungDoze",
--    defaults: ["SettingsLibDefaults"],
+-LOCAL_MODULE_TAGS := optional
 -
--    srcs: ["src/**/*.java"],
--    resource_dirs: ["res"],
+-LOCAL_SRC_FILES := $(call all-java-files-under, src)
 -
--    certificate: "platform",
--    platform_apis: true,
--    system_ext_specific: true,
+-LOCAL_PACKAGE_NAME := SamsungDoze
+-LOCAL_CERTIFICATE := platform
+-LOCAL_PRIVATE_PLATFORM_APIS := true
+-LOCAL_PRIVILEGED_MODULE := true
 -
--    static_libs: [
--        "androidx.window.extensions",
--        "androidx.window.sidecar",
--        "org.lineageos.platform.internal",
--        "org.lineageos.settings.resources",
--    ],
+-LOCAL_USE_AAPT2 := true
 -
--    optimize: {
--        proguard_flags_files: ["proguard.flags"],
--    },
--}
+-LOCAL_STATIC_ANDROID_LIBRARIES := \
+-    SettingsLib
+-
+-LOCAL_STATIC_JAVA_LIBRARIES := \
+-    org.lineageos.platform.internal
+-
+-LOCAL_PROGUARD_FLAG_FILES := proguard.flags
+-
+-LOCAL_RESOURCE_DIR := \
+-    $(LOCAL_PATH)/res \
+-    $(TOP)/packages/resources/devicesettings/res
+-
+-ifneq ($(INCREMENTAL_BUILDS),)
+-    LOCAL_PROGUARD_ENABLED := disabled
+-    LOCAL_JACK_ENABLED := incremental
+-endif
+-
+-include $(BUILD_PACKAGE)

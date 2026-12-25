@@ -7396,11 +7396,11 @@ index 0000000..aca908d
 +}
 +
 diff --git a/libaudio/audiohal_comv1/common_audiohal/Android.mk b/libaudio/audiohal_comv1/common_audiohal/Android.mk
-index 0c41846..49fdc21 100644
+index 1c8e72f..1507879 100644
 --- a/libaudio/audiohal_comv1/common_audiohal/Android.mk
 +++ b/libaudio/audiohal_comv1/common_audiohal/Android.mk
-@@ -83,7 +83,7 @@ ifneq ($(BOARD_USB_PLAYBACK_DURATION),)
- LOCAL_CFLAGS += -DPREDEFINED_USB_PLAYBACK_DURATION=$(BOARD_USB_PLAYBACK_DURATION)
+@@ -52,7 +52,7 @@ ifeq ($(TARGET_SOC), exynos9820)
+ LOCAL_CFLAGS += -DSUPPORT_DIRECT_MULTI_CHANNEL_STREAM
  endif
  
 -LOCAL_MODULE := audio.primary.$(TARGET_SOC)
