@@ -73,3 +73,5 @@ apply_one "frameworks/base" "$HERE/0043-frameworks-base-add-telephony-permission
 apply_one "vendor/aosp" "$HERE/0044-vendor-aosp-bacon-build-default-goal.patch"
 
 apply_one "bootable/recovery" "$HERE/0045-recovery-disable-package-verification.patch"
+
+apply_one "build/soong" "$HERE/0046-build-soong-allow-lineage-health-boot-jar-package.patch"

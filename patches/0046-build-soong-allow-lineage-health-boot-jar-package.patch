@@ -1,0 +1,12 @@
+diff --git a/scripts/check_boot_jars/package_allowed_list.txt b/scripts/check_boot_jars/package_allowed_list.txt
+index 099c41c06..5a050f8f0 100644
+--- a/scripts/check_boot_jars/package_allowed_list.txt
++++ b/scripts/check_boot_jars/package_allowed_list.txt
+@@ -271,6 +271,7 @@ org\.ifaa\.android\.manager.*
+ 
+ ###################################################
+ # LineageOS
++vendor.lineage.health.*
+ vendor.lineage.touch.*
+ 
+ ###################################################
