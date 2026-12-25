@@ -1,0 +1,2424 @@
+diff --git a/BoardConfigCFlags.mk b/BoardConfigCFlags.mk
+index 877cb91..5c4b34a 100644
+--- a/BoardConfigCFlags.mk
++++ b/BoardConfigCFlags.mk
+@@ -158,6 +158,11 @@ LOCAL_CFLAGS += -DGRALLOC_VERSION1
+ LOCAL_CFLAGS += -DGRALLOC_VERSION3
+ endif
+ 
++ifeq ($(BOARD_USES_EXYNOS_GRALLOC_VERSION), 4)
++LOCAL_CFLAGS += -DGRALLOC_VERSION1
++LOCAL_CFLAGS += -DGRALLOC_VERSION4
++endif
++
+ ifeq ($(BOARD_USES_EXTERNAL_DISPLAY_POWERMODE), true)
+     LOCAL_CFLAGS += -DUSES_EXTERNAL_DISPLAY_POWERMODE
+ endif
+diff --git a/include/VendorVideoAPI.h b/include/VendorVideoAPI.h
+index 69cd2bd..4b0d938 100644
+--- a/include/VendorVideoAPI.h
++++ b/include/VendorVideoAPI.h
+@@ -32,6 +32,8 @@
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
++#define MAX_HDR10PLUS_SIZE 1024
++
+ typedef enum _ExynosVideoInfoType {
+     VIDEO_INFO_TYPE_INVALID            = 0,
+     VIDEO_INFO_TYPE_HDR_STATIC         = 0x1 << 0,
+@@ -40,6 +42,9 @@ typedef enum _ExynosVideoInfoType {
+     VIDEO_INFO_TYPE_YSUM_DATA          = 0x1 << 3,
+     VIDEO_INFO_TYPE_HDR_DYNAMIC        = 0x1 << 4,
+     VIDEO_INFO_TYPE_CHECK_PIXEL_FORMAT = 0x1 << 5,
++    VIDEO_INFO_TYPE_GDC_OTF            = 0x1 << 6,
++    VIDEO_INFO_TYPE_ROI_INFO           = 0x1 << 7,
++    VIDEO_INFO_TYPE_CROP_INFO          = 0x1 << 8,
+ } ExynosVideoInfoType;
+ 
+ typedef struct _ExynosVideoYSUMData {
+@@ -77,64 +82,208 @@ typedef struct _ExynosHdrStaticInfo {
+     };
+ } ExynosHdrStaticInfo;
+ 
+-typedef struct _ExynosHdrDynamicInfo {
+-    unsigned int valid;
++#ifdef USE_FULL_ST2094_40
++#define USE_FULL_ST2094_40_INFO
++#endif
+ 
+-    struct {
+-        unsigned char  country_code;
+-        unsigned short provider_code;
+-        unsigned short provider_oriented_code;
++typedef struct _ExynosHdrData_ST2094_40 {
++    unsigned char  country_code;
++    unsigned short provider_code;
++    unsigned short provider_oriented_code;
+ 
+-        unsigned char  application_identifier;
+-        unsigned short application_version;
++    unsigned char  application_identifier;
++    unsigned char  application_version;
+ 
+-        unsigned int  display_maximum_luminance;
++#ifdef USE_FULL_ST2094_40
++    unsigned char num_windows;
+ 
+-        unsigned int maxscl[3];
++    unsigned short window_upper_left_corner_x[2];
++    unsigned short window_upper_left_corner_y[2];
++    unsigned short window_lower_right_corner_x[2];
++    unsigned short window_lower_right_corner_y[2];
++    unsigned short center_of_ellipse_x[2];
++    unsigned short center_of_ellipse_y[2];
++    unsigned char  rotation_angle[2];
++    unsigned short semimajor_axis_internal_ellipse[2];
++    unsigned short semimajor_axis_external_ellipse[2];
++    unsigned short semiminor_axis_external_ellipse[2];
++    unsigned char  overlap_process_option[2];
+ 
+-        unsigned char num_maxrgb_percentiles;
+-        unsigned char maxrgb_percentages[15];
+-        unsigned int  maxrgb_percentiles[15];
++    unsigned int  targeted_system_display_maximum_luminance;
++    unsigned char targeted_system_display_actual_peak_luminance_flag;
++    unsigned char num_rows_targeted_system_display_actual_peak_luminance;
++    unsigned char num_cols_targeted_system_display_actual_peak_luminance;
++    unsigned char targeted_system_display_actual_peak_luminance[25][25];
+ 
+-        struct {
+-            unsigned short  tone_mapping_flag;
+-            unsigned short  knee_point_x;
+-            unsigned short  knee_point_y;
+-            unsigned short  num_bezier_curve_anchors;
+-            unsigned short  bezier_curve_anchors[15];
+-        } tone_mapping;
+-    } data;
++    unsigned int maxscl[3][3];
++    unsigned int average_maxrgb[3];
++
++    unsigned char num_maxrgb_percentiles[3];
++    unsigned char maxrgb_percentages[3][15];
++    unsigned int  maxrgb_percentiles[3][15];
++
++    unsigned short fraction_bright_pixels[3];
++
++    unsigned char mastering_display_actual_peak_luminance_flag;
++    unsigned char num_rows_mastering_display_actual_peak_luminance;
++    unsigned char num_cols_mastering_display_actual_peak_luminance;
++    unsigned char mastering_display_actual_peak_luminance[25][25];
++
++    struct {
++        unsigned char   tone_mapping_flag[3];
++        unsigned short  knee_point_x[3];
++        unsigned short  knee_point_y[3];
++        unsigned char   num_bezier_curve_anchors[3];
++        unsigned short  bezier_curve_anchors[3][15];
++    } tone_mapping;
++
++    unsigned char color_saturation_mapping_flag[3];
++    unsigned char color_saturation_weight[3];
++#else
++    unsigned int  display_maximum_luminance;
++
++    unsigned int maxscl[3];
++
++    unsigned char num_maxrgb_percentiles;
++    unsigned char maxrgb_percentages[15];
++    unsigned int  maxrgb_percentiles[15];
++
++    struct {
++        unsigned short  tone_mapping_flag;
++        unsigned short  knee_point_x;
++        unsigned short  knee_point_y;
++        unsigned short  num_bezier_curve_anchors;
++        unsigned short  bezier_curve_anchors[15];
++    } tone_mapping;
++#endif
++} ExynosHdrData_ST2094_40;
+ 
++typedef struct _ExynosHdrDynamicInfo {
++    unsigned int valid;
+     unsigned int reserved[42];
++
++    ExynosHdrData_ST2094_40 data;
+ } ExynosHdrDynamicInfo;
+ 
++typedef struct _ExynosHdrDynamicBlob {
++    int  nSize;
++    char pData[1020];
++} ExynosHdrDynamicBlob;
++
++typedef struct _ExynosHdrDynamicStatInfo{
++    unsigned int hdr_linear_max_scl[3];
++    unsigned int reserved1;
++
++    unsigned long long hdr_linear_sum_max_rgb;
++    unsigned long long reserved2;
++
++    unsigned int hdr_pq_max_scl[3];
++    unsigned int reserved3;
++
++    unsigned long long hdr_pq_sum_max_rgb;
++    unsigned long long reserved4;
++
++    unsigned int hdr_pq_dist_max_rgb[1024];
++} ExynosHdrDynamicStatInfo;
++
++#define MAX_ROIINFO_SIZE 32400
++typedef struct _ExynosVideoROIData {
++    int     nUpperQpOffset;
++    int     nLowerQpOffset;
++    int     bUseRoiInfo;
++    int     nRoiMBInfoSize;
++    char    pRoiMBInfo[MAX_ROIINFO_SIZE];
++} ExynosVideoROIData;
++
++typedef enum _ExynosVideoGDCType {
++    GDC_TYPE_NONE = 0,
++    GDC_TYPE_VOTF,
++    GDC_TYPE_OTF,
++} ExynosVideoGDCType;
++
++typedef struct _GDCRect {
++    int x;
++    int y;
++    int w;
++    int h;
++} GDCRect;
++
++typedef struct _GDCCropInfo {
++    GDCRect rect;
++    int fullW;
++    int fullH;
++} GDCCropInfo;
++
++#define GDC_GRID_MAX_HEIGHT 33
++#define GDC_GRID_MAX_WIDTH 33
++
++typedef struct
++{
++     int32_t gridX[GDC_GRID_MAX_HEIGHT * GDC_GRID_MAX_WIDTH];
++     int32_t gridY[GDC_GRID_MAX_HEIGHT * GDC_GRID_MAX_WIDTH];
++     uint32_t width;
++     uint32_t height;
++} GDCGridTable;
++
++typedef struct {
++    GDCCropInfo cropInfo;
++    GDCGridTable gridTable;
++
++    int is_grid_mode;
++    int is_bypass_mode;
++    int index;
++} GDCInfo;
++
++typedef struct _ExynosVideoCrop {
++    int left;
++    int top;
++    int width;
++    int height;
++} ExynosVideoCrop;
++
+ typedef struct _ExynosVideoDecData {
+     int nInterlacedType;
+ } ExynosVideoDecData;
+ 
+ typedef struct _ExynosVideoEncData {
+     ExynosVideoYSUMData sYsumData;
++    unsigned long long pRoiData;  /* for fixing byte alignemnt on 64x32 problem */
++    int nUseGdcOTF;
++    int nIsGdcOTF;
++    GDCInfo sGDCInfo;
+ } ExynosVideoEncData;
+ 
+ typedef struct _ExynosVideoMeta {
+-    ExynosVideoInfoType eType;
++    /***********************************************/
++    /****** WARNING: DO NOT MODIFY THIS AREA *******/
++    /**/                                         /**/
++    /**/  ExynosVideoInfoType eType;             /**/
++    /**/  int                 nHDRType;          /**/
++    /**/                                         /**/
++    /**/  ExynosColorAspects   sColorAspects;    /**/
++    /**/  ExynosHdrStaticInfo  sHdrStaticInfo;   /**/
++    /**/  ExynosHdrDynamicInfo sHdrDynamicInfo;  /**/
++    /**/                                         /**/
++    /****** WARNING: DO NOT MODIFY THIS AREA *******/
++    /***********************************************/
+ 
+-    ExynosHdrStaticInfo  sHdrStaticInfo;
+-    ExynosColorAspects   sColorAspects;
++    int nPixelFormat;
++    ExynosVideoCrop crop;
+ 
+     union {
+         ExynosVideoDecData dec;
+         ExynosVideoEncData enc;
+     } data;
+ 
+-    ExynosHdrDynamicInfo sHdrDynamicInfo;
+-
+-    int nPixelFormat;
++    int reserved[20];   /* reserved filed for additional info */
+ } ExynosVideoMeta;
+ 
+ int Exynos_parsing_user_data_registered_itu_t_t35(ExynosHdrDynamicInfo *dest, void *src);
+ int Exynos_dynamic_meta_to_itu_t_t35(ExynosHdrDynamicInfo *src, char *dst);
+ 
++/* SEI Write */
++unsigned int Exynos_sei_write(ExynosHdrData_ST2094_40 *data, int size, unsigned char *stream);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/include/exynos_format.h b/include/exynos_format.h
+index b14484f..9c4c661 100644
+--- a/include/exynos_format.h
++++ b/include/exynos_format.h
+@@ -65,8 +65,15 @@ enum {
+     /* 10-bit contiguous(single fd, 8bit + separated 2bit) custom formats */
+     HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_S10B  = 0x126,
+ 
+-	/* 10-bit format (2 fd, 10bit, 2x byte) custom formats */
+-	HAL_PIXEL_FORMAT_EXYNOS_YCbCr_P010_M        = 0x127,
++    /* 10-bit format (2 fd, 10bit, 2x byte) custom formats */
++    HAL_PIXEL_FORMAT_EXYNOS_YCbCr_P010_M        = 0x127,
++
++    /* YUV 4:2:2 planar, Y/Cb/Cr */
++    HAL_PIXEL_FORMAT_EXYNOS_YCbCr_422_P = 0x128,
++
++    /* 8/10-bit contiguous(single fd) custom formats configured in SBWC formats */
++    HAL_PIXEL_FORMAT_EXYNOS_420_SPN_SBWC_DECOMP = 0x129,  /* similar as HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN */
++    HAL_PIXEL_FORMAT_EXYNOS_P010_N_SBWC_DECOMP  = 0x12A,  /* similar as HAL_PIXEL_FORMAT_YCBCR_P010 */
+ 
+     /* SBWC format */
+     HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC = 0x130,
+@@ -78,6 +85,10 @@ enum {
+     HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_SBWC = 0x134,
+     HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_10B_SBWC = 0x135,
+ 
++    /* SBWC 256B formats */
++    HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_256_SBWC  = 0x136,
++    HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_256_SBWC  = 0x137,
++
+ 	/* SBWC Lossy formats */
+     HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L50 = 0x140,
+     HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L75 = 0x141,
+@@ -91,6 +102,16 @@ enum {
+     HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L60  = 0x171,
+     HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L80  = 0x172,
+ 
++    /* SBWC Lossy v2.7 formats 32/64 align*/
++    HAL_PIXEL_FORMAT_EXYNOS_420_SP_M_32_SBWC_L     = 0x180,
++    HAL_PIXEL_FORMAT_EXYNOS_420_SP_M_64_SBWC_L     = 0x181,
++    HAL_PIXEL_FORMAT_EXYNOS_420_SPN_32_SBWC_L      = 0x182,
++    HAL_PIXEL_FORMAT_EXYNOS_420_SPN_64_SBWC_L      = 0x183,
++    HAL_PIXEL_FORMAT_EXYNOS_420_SP_M_10B_32_SBWC_L = 0x184,
++    HAL_PIXEL_FORMAT_EXYNOS_420_SP_M_10B_64_SBWC_L = 0x185,
++    HAL_PIXEL_FORMAT_EXYNOS_420_SPN_10B_32_SBWC_L  = 0x186,
++    HAL_PIXEL_FORMAT_EXYNOS_420_SPN_10B_64_SBWC_L  = 0x187,
++
+     HAL_PIXEL_FORMAT_EXYNOS_MAX
+ };
+ 
+diff --git a/include/gralloc1_priv.h b/include/gralloc1_priv.h
+index fd2339b..a2ea13e 100644
+--- a/include/gralloc1_priv.h
++++ b/include/gralloc1_priv.h
+@@ -14,7 +14,9 @@
+  * limitations under the License.
+  */
+ 
+-#ifdef GRALLOC_VERSION3
++#ifdef GRALLOC_VERSION4
++#include "../gralloc4/src/gralloc_priv.h"
++#elif defined(GRALLOC_VERSION3)
+ #include "gralloc3_priv.h"
+ #else
+ 
+diff --git a/include/gralloc_priv.h b/include/gralloc_priv.h
+deleted file mode 100644
+index ecbbf2a..0000000
+--- a/include/gralloc_priv.h
++++ /dev/null
+@@ -1,200 +0,0 @@
+-/*
+- * Copyright (C) 2013 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#ifndef GRALLOC_PRIV_H_
+-#define GRALLOC_PRIV_H_
+-
+-#include <stdint.h>
+-#include <limits.h>
+-#include <sys/cdefs.h>
+-#include <hardware/gralloc.h>
+-#include <pthread.h>
+-#include <errno.h>
+-#include <unistd.h>
+-#include <cutils/native_handle.h>
+-#include <linux/fb.h>
+-#include <linux/ion.h>
+-
+-/* SLSI specific usages */
+-#define GRALLOC_USAGE_PROTECTED_DPB                 0x00800000U
+-#define GRALLOC_USAGE_PHYSICALLY_LINEAR             0x01000000U
+-#define GRALLOC_USAGE_PRIVATE_NONSECURE             0x02000000U
+-#define GRALLOC_USAGE_CAMERA_RESERVED               0x04000000U
+-#define GRALLOC_USAGE_NOZEROED                      0x08000000U
+-#define GRALLOC_USAGE_VIDEO_EXT                     GRALLOC_USAGE_PRIVATE_0
+-#define GRALLOC_USAGE_YUV_RANGE_FULL                GRALLOC_USAGE_PRIVATE_1
+-#define GRALLOC_USAGE_DAYDREAM_SINGLE_BUFFER_MODE   GRALLOC_USAGE_PRIVATE_2
+-#define GRALLOC_USAGE_SECURE_CAMERA_RESERVED        GRALLOC_USAGE_PRIVATE_3
+-
+-#define AFBC_INFO_SIZE                              (sizeof(int))
+-#define AFBC_ENABLE                                 (0xafbc)
+-
+-typedef enum{
+-	MALI_YUV_NO_INFO,
+-	MALI_YUV_BT601_NARROW,
+-	MALI_YUV_BT601_WIDE,
+-	MALI_YUV_BT709_NARROW,
+-	MALI_YUV_BT709_WIDE,
+-	MALI_YUV_BT2020_NARROW,
+-	MALI_YUV_BT2020_WIDE
+-} mali_gralloc_yuv_info;
+-
+-/*****************************************************************************/
+-
+-struct private_module_t;
+-struct private_handle_t;
+-
+-struct private_module_t {
+-	gralloc_module_t base;
+-
+-	private_handle_t* framebuffer;
+-	uint32_t flags;
+-	uint32_t numBuffers;
+-	uint32_t bufferMask;
+-	pthread_mutex_t lock;
+-	buffer_handle_t currentBuffer;
+-	int ionfd;
+-
+-	struct fb_var_screeninfo info;
+-	struct fb_fix_screeninfo finfo;
+-	int xres;
+-	int yres;
+-	int line_length;
+-	float xdpi;
+-	float ydpi;
+-	float fps;
+-	void *queue;
+-	pthread_mutex_t queue_lock;
+-
+-};
+-
+-/*****************************************************************************/
+-
+-#ifdef __cplusplus
+-struct private_handle_t : public native_handle {
+-#else
+-struct private_handle_t {
+-	struct native_handle nativeHandle;
+-#endif
+-	enum {
+-		PRIV_FLAGS_FRAMEBUFFER = 0x00000001,
+-		PRIV_FLAGS_USES_UMP    = 0x00000002,
+-		PRIV_FLAGS_USES_ION    = 0x00000020
+-	};
+-
+-	// file-descriptors
+-	int         fd;
+-	int         fd1;
+-	int         fd2;
+-	// ints
+-	int         magic;
+-	int         flags;
+-	int         size;
+-	int         size1;
+-	int         size2;
+-	int         offset;
+-	int         format;
+-	uint64_t    internal_format;
+-	int         frameworkFormat;
+-	int         width;
+-	int         height;
+-	int         stride;
+-	int         vstride;
+-	int         is_compressible;
+-	int         compressed_out;
+-	int         prefer_compression;
+-
+-	int         lock_usage;
+-	int         lock_offset;
+-	int         lock_len;
+-
+-	mali_gralloc_yuv_info     yuv_info;
+-	int     PRIVATE_1;
+-	int     PRIVATE_2;
+-	int     PRIVATE_3;
+-	int     PRIVATE_4;
+-
+-	ion_user_handle_t handle;
+-	ion_user_handle_t handle1;
+-	ion_user_handle_t handle2;
+-
+-	uint64_t base __attribute__((aligned(8)));
+-	uint64_t base1 __attribute__((aligned(8)));
+-	uint64_t base2 __attribute__((aligned(8)));
+-
+-#ifdef __cplusplus
+-	static inline int sNumInts() {
+-		return (((sizeof(private_handle_t) - sizeof(native_handle_t))/sizeof(int)) - sNumFds);
+-	}
+-	static const int sNumFds = 3;
+-	static const int sMagic = 0x3141592;
+-
+-	private_handle_t(int _fd, int _size, int _flags) :
+-		fd(_fd), fd1(-1), fd2(-1), magic(sMagic), flags(_flags), size(_size), size1(0), size2(0),
+-		offset(0), format(0), internal_format(0), frameworkFormat(0), width(0), height(0), stride(0),
+-		vstride(0), is_compressible(0), compressed_out(0), prefer_compression(0),
+-		lock_usage(0), lock_offset(0), lock_len(0),	yuv_info(MALI_YUV_NO_INFO), PRIVATE_1(0), PRIVATE_2(0), PRIVATE_3(0), PRIVATE_4(0),
+-		handle(0), handle1(0), handle2(0), base(0), base1(0), base2(0)
+-	{
+-		version = sizeof(native_handle);
+-		numInts = sNumInts() + 2;
+-		numFds = sNumFds -2 ;
+-	}
+-
+-	private_handle_t(int _fd, int _fd1, int _fd2, int _size, int _size1, int _size2,
+-			int _flags, int _w, int _h, int _format, uint64_t _internal_format, int _frameworkFormat,
+-			int _stride, int _vstride, int _is_compressible) :
+-		fd(_fd), fd1(_fd1), fd2(_fd2), magic(sMagic), flags(_flags), size(_size), size1(_size1), size2(_size2),
+-		offset(0), format(_format), internal_format(_internal_format), frameworkFormat(_frameworkFormat),
+-		width(_w), height(_h), stride(_stride), vstride(_vstride),
+-		is_compressible(_is_compressible), compressed_out(0), prefer_compression(0),
+-		lock_usage(0), lock_offset(0), lock_len(0), yuv_info(MALI_YUV_NO_INFO), PRIVATE_1(0), PRIVATE_2(0), PRIVATE_3(0), PRIVATE_4(0),
+-		handle(0), handle1(0), handle2(0), base(0), base1(0), base2(0)
+-	{
+-		int FDNum = 0;
+-		if(fd1 == -1 and fd2 == -1) FDNum = 2;
+-		if(fd1 != -1 and fd2 == -1) FDNum = 1;
+-		version = sizeof(native_handle);
+-		numInts = sNumInts() + FDNum;
+-		numFds = sNumFds - FDNum;
+-	}
+-
+-	~private_handle_t() {
+-		magic = 0;
+-	}
+-
+-	static int validate(const native_handle* h) {
+-		const private_handle_t* hnd = static_cast<const private_handle_t*>(h);
+-		if (!h || h->version != sizeof(native_handle) ||
+-				hnd->numInts + hnd->numFds != sNumInts() + sNumFds ||
+-				hnd->magic != sMagic)
+-		{
+-			ALOGE("invalid gralloc handle (at %p)", reinterpret_cast<void *>(const_cast<native_handle *>(h)));
+-			return -EINVAL;
+-		}
+-		return 0;
+-	}
+-
+-	static private_handle_t* dynamicCast(const native_handle* in)
+-	{
+-		if (validate(in) == 0)
+-			return const_cast<private_handle_t*>(static_cast<const private_handle_t*>(in));
+-
+-		return NULL;
+-	}
+-#endif
+-};
+-#endif /* GRALLOC_PRIV_H_ */
+diff --git a/kernel-4.19-headers/kernel-headers/videodev2_exynos_media.h b/kernel-4.19-headers/kernel-headers/videodev2_exynos_media.h
+index e93fc21..a24ee6d 100644
+--- a/kernel-4.19-headers/kernel-headers/videodev2_exynos_media.h
++++ b/kernel-4.19-headers/kernel-headers/videodev2_exynos_media.h
+@@ -1,149 +1,77 @@
+-/*
+- * Video for Linux Two header file for Exynos
+- *
+- * Copyright (c) 2012 Samsung Electronics Co., Ltd.
+- *		http://www.samsung.com
+- *
+- * This header file contains several v4l2 APIs to be proposed to v4l2
+- * community and until being accepted, will be used restrictly for Exynos.
+- *
+- * This program is free software; you can redistribute it and/or modify
+- * it under the terms of the GNU General Public License version 2 as
+- * published by the Free Software Foundation.
+- */
+-
++/****************************************************************************
++ ****************************************************************************
++ ***
++ ***   This header was automatically generated from a Linux kernel header
++ ***   of the same name, to make information necessary for userspace to
++ ***   call into the kernel available to libc.  It contains only constants,
++ ***   structures, and macros generated from the original header, and thus,
++ ***   contains no copyrightable information.
++ ***
++ ***   To edit the content of this header, modify the corresponding
++ ***   source file (e.g. under external/kernel-headers/original/) then
++ ***   run bionic/libc/kernel/tools/update_all.py
++ ***
++ ***   Any manual change here will be lost the next time this script will
++ ***   be run. You've been warned!
++ ***
++ ****************************************************************************
++ ****************************************************************************/
+ #ifndef __LINUX_VIDEODEV2_EXYNOS_MEDIA_H
+ #define __LINUX_VIDEODEV2_EXYNOS_MEDIA_H
+-
+ #include <linux/videodev2.h>
+-
+-/*
+- *	C O N T R O L S
+- */
+-/* CID base for Exynos controls (USER_CLASS) */
+-#define V4L2_CID_EXYNOS_BASE		(V4L2_CTRL_CLASS_USER | 0x2000)
+-
+-/* cacheable configuration */
+-#define V4L2_CID_CACHEABLE		(V4L2_CID_EXYNOS_BASE + 10)
+-
+-/* for color space conversion equation selection */
+-#define V4L2_CID_CSC_EQ_MODE		(V4L2_CID_EXYNOS_BASE + 100)
+-#define V4L2_CID_CSC_EQ			(V4L2_CID_EXYNOS_BASE + 101)
+-#define V4L2_CID_CSC_RANGE		(V4L2_CID_EXYNOS_BASE + 102)
+-
+-/* for DRM playback scenario */
+-#define V4L2_CID_CONTENT_PROTECTION	(V4L2_CID_EXYNOS_BASE + 201)
+-
+-/*
+- *	V I D E O   I M A G E   F O R M A T
+- */
+-/* 1 plane -- one Y, one Cb + Cr interleaved, non contiguous  */
+-#define V4L2_PIX_FMT_NV12N		v4l2_fourcc('N', 'N', '1', '2')
+-#define V4L2_PIX_FMT_NV12NT		v4l2_fourcc('T', 'N', '1', '2')
+-
+-/* 1 plane -- one Y, one Cb, one Cr, non contiguous */
+-#define V4L2_PIX_FMT_YUV420N		v4l2_fourcc('Y', 'N', '1', '2')
+-
+-/* 1 plane -- 8bit Y, 2bit Y, 8bit Cb + Cr interleaved, 2bit Cb + Cr interleaved, non contiguous */
+-#define V4L2_PIX_FMT_NV12N_10B		v4l2_fourcc('B', 'N', '1', '2')
+-#define V4L2_PIX_FMT_NV12M_S10B		v4l2_fourcc('B', 'M', '1', '2')
+-#define V4L2_PIX_FMT_NV21M_S10B		v4l2_fourcc('B', 'M', '2', '1')
+-#define V4L2_PIX_FMT_NV16M_S10B		v4l2_fourcc('B', 'M', '1', '6')
+-#define V4L2_PIX_FMT_NV61M_S10B		v4l2_fourcc('B', 'M', '6', '1')
+-#define V4L2_PIX_FMT_NV12M_P010		v4l2_fourcc('P', 'M', '1', '2')
+-#define V4L2_PIX_FMT_NV21M_P010		v4l2_fourcc('P', 'M', '2', '1')
+-#define V4L2_PIX_FMT_NV16M_P210		v4l2_fourcc('P', 'M', '1', '6')
+-#define V4L2_PIX_FMT_NV61M_P210		v4l2_fourcc('P', 'M', '6', '1')
+-
+-#define V4L2_PIX_FMT_NV12_P010		v4l2_fourcc('P', 'N', '1', '2')
+-
+-#define V4L2_PIX_FMT_ARGB2101010	v4l2_fourcc('A', 'B', '1', '0')
+-#define V4L2_PIX_FMT_ABGR2101010	v4l2_fourcc('A', 'R', '1', '0')
+-#define V4L2_PIX_FMT_RGBA1010102	v4l2_fourcc('R', 'A', '1', '0')
+-#define V4L2_PIX_FMT_BGRA1010102	v4l2_fourcc('B', 'A', '1', '0')
+-
+-/* 12 Y/CbCr 4:2:0 SBWC */
+-#define V4L2_PIX_FMT_NV12M_SBWC_8B	v4l2_fourcc('M', '1', 'S', '8')
+-#define V4L2_PIX_FMT_NV12M_SBWC_10B	v4l2_fourcc('M', '1', 'S', '1')
+-
+-/* 21 Y/CrCb 4:2:0 SBWC */
+-#define V4L2_PIX_FMT_NV21M_SBWC_8B	v4l2_fourcc('M', '2', 'S', '8')
+-#define V4L2_PIX_FMT_NV21M_SBWC_10B	v4l2_fourcc('M', '2', 'S', '1')
+-
+-/* 12 Y/CbCr 4:2:0 SBWC single */
+-#define V4L2_PIX_FMT_NV12N_SBWC_8B	v4l2_fourcc('N', '1', 'S', '8')
+-#define V4L2_PIX_FMT_NV12N_SBWC_10B	v4l2_fourcc('N', '1', 'S', '1')
+-
+-/* 12 Y/CbCr 4:2:0 SBWC Lossy */
+-#define V4L2_PIX_FMT_NV12M_SBWCL_8B	v4l2_fourcc('M', '1', 'L', '8')
+-#define V4L2_PIX_FMT_NV12M_SBWCL_10B	v4l2_fourcc('M', '1', 'L', '1')
+-
+-/* 12 Y/CbCr 4:2:0 SBWC Lossy single */
+-#define V4L2_PIX_FMT_NV12N_SBWCL_8B	v4l2_fourcc('N', '1', 'L', '8')
+-#define V4L2_PIX_FMT_NV12N_SBWCL_10B	v4l2_fourcc('N', '1', 'L', '1')
+-
+-/* helper macros */
++#define V4L2_CID_EXYNOS_BASE (V4L2_CTRL_CLASS_USER | 0x2000)
++#define V4L2_CID_CACHEABLE (V4L2_CID_EXYNOS_BASE + 10)
++#define V4L2_CID_CSC_EQ_MODE (V4L2_CID_EXYNOS_BASE + 100)
++#define V4L2_CID_CSC_EQ (V4L2_CID_EXYNOS_BASE + 101)
++#define V4L2_CID_CSC_RANGE (V4L2_CID_EXYNOS_BASE + 102)
++#define V4L2_CID_CONTENT_PROTECTION (V4L2_CID_EXYNOS_BASE + 201)
++#define V4L2_PIX_FMT_NV12N v4l2_fourcc('N', 'N', '1', '2')
++#define V4L2_PIX_FMT_NV12NT v4l2_fourcc('T', 'N', '1', '2')
++#define V4L2_PIX_FMT_YUV420N v4l2_fourcc('Y', 'N', '1', '2')
++#define V4L2_PIX_FMT_NV12N_10B v4l2_fourcc('B', 'N', '1', '2')
++#define V4L2_PIX_FMT_NV12M_S10B v4l2_fourcc('B', 'M', '1', '2')
++#define V4L2_PIX_FMT_NV21M_S10B v4l2_fourcc('B', 'M', '2', '1')
++#define V4L2_PIX_FMT_NV16M_S10B v4l2_fourcc('B', 'M', '1', '6')
++#define V4L2_PIX_FMT_NV61M_S10B v4l2_fourcc('B', 'M', '6', '1')
++#define V4L2_PIX_FMT_NV12M_P010 v4l2_fourcc('P', 'M', '1', '2')
++#define V4L2_PIX_FMT_NV21M_P010 v4l2_fourcc('P', 'M', '2', '1')
++#define V4L2_PIX_FMT_NV16M_P210 v4l2_fourcc('P', 'M', '1', '6')
++#define V4L2_PIX_FMT_NV61M_P210 v4l2_fourcc('P', 'M', '6', '1')
++#define V4L2_PIX_FMT_NV12_P010 v4l2_fourcc('P', 'N', '1', '2')
++#define V4L2_PIX_FMT_NV12M_SBWC_8B  v4l2_fourcc('M', '1', 'S', '8')
++#define V4L2_PIX_FMT_NV12M_SBWC_10B v4l2_fourcc('M', '1', 'S', '1')
++#define V4L2_PIX_FMT_NV21M_SBWC_8B  v4l2_fourcc('M', '2', 'S', '8')
++#define V4L2_PIX_FMT_NV21M_SBWC_10B v4l2_fourcc('M', '2', 'S', '1')
++#define V4L2_PIX_FMT_NV12N_SBWC_8B  v4l2_fourcc('N', '1', 'S', '8')
++#define V4L2_PIX_FMT_NV12N_SBWC_10B v4l2_fourcc('N', '1', 'S', '1')
++#define V4L2_PIX_FMT_NV12M_SBWCL_8B v4l2_fourcc('M', '1', 'L', '8')
++#define V4L2_PIX_FMT_NV12M_SBWCL_10B    v4l2_fourcc('M', '1', 'L', '1')
++#define V4L2_PIX_FMT_NV12N_SBWCL_8B v4l2_fourcc('N', '1', 'L', '8')
++#define V4L2_PIX_FMT_NV12N_SBWCL_10B    v4l2_fourcc('N', '1', 'L', '1')
+ #ifndef __ALIGN_UP
+-#define __ALIGN_UP(x, a)		(((x) + ((a) - 1)) & ~((a) - 1))
++#define __ALIGN_UP(x,a) (((x) + ((a) - 1)) & ~((a) - 1))
++#endif
++#define NV12N_Y_SIZE(w,h) (__ALIGN_UP((w), 16) * __ALIGN_UP((h), 16) + 256)
++#define NV12N_CBCR_SIZE(w,h) (__ALIGN_UP((__ALIGN_UP((w), 16) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
++#define NV12N_CBCR_BASE(base,w,h) ((base) + NV12N_Y_SIZE((w), (h)))
++#define NV12N_10B_Y_8B_SIZE(w,h) (__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
++#define NV12N_10B_Y_2B_SIZE(w,h) ((__ALIGN_UP((w) / 4, 16) * __ALIGN_UP((h), 16) + 64))
++#define NV12N_10B_CBCR_8B_SIZE(w,h) (__ALIGN_UP((__ALIGN_UP((w), 64) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
++#define NV12N_10B_CBCR_2B_SIZE(w,h) ((__ALIGN_UP((w) / 4, 16) * (__ALIGN_UP((h), 16) / 2) + 64))
++#define NV12N_10B_CBCR_BASE(base,w,h) ((base) + NV12N_10B_Y_8B_SIZE((w), (h)) + NV12N_10B_Y_2B_SIZE((w), (h)))
++#define YUV420N_Y_SIZE(w,h) (__ALIGN_UP((w), 16) * __ALIGN_UP((h), 16) + 256)
++#define YUV420N_CB_SIZE(w,h) (__ALIGN_UP((__ALIGN_UP((w) / 2, 16) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
++#define YUV420N_CR_SIZE(w,h) (__ALIGN_UP((__ALIGN_UP((w) / 2, 16) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
++#define YUV420N_CB_BASE(base,w,h) ((base) + YUV420N_Y_SIZE((w), (h)))
++#define YUV420N_CR_BASE(base,w,h) (YUV420N_CB_BASE((base), (w), (h)) + YUV420N_CB_SIZE((w), (h)))
++#define NV12M_Y_SIZE(w,h) (__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
++#define NV12M_CBCR_SIZE(w,h) ((__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) / 2) + 256)
++#define NV12M_Y_2B_SIZE(w,h) (__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) + 256)
++#define NV12M_CBCR_2B_SIZE(w,h) ((__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) / 2) + 256)
++#define NV16M_Y_SIZE(w,h) (__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
++#define NV16M_CBCR_SIZE(w,h) (__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
++#define NV16M_Y_2B_SIZE(w,h) (__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) + 256)
++#define NV16M_CBCR_2B_SIZE(w,h) (__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) + 256)
++#define S10B_8B_STRIDE(w) (__ALIGN_UP((w), 64))
++#define S10B_2B_STRIDE(w) (__ALIGN_UP((w / 4), 16))
+ #endif
+-
+-#define NV12N_Y_SIZE(w, h)		(__ALIGN_UP((w), 16) * __ALIGN_UP((h), 16) + 256)
+-#define NV12N_CBCR_SIZE(w, h)		(__ALIGN_UP((__ALIGN_UP((w), 16) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
+-#define NV12N_CBCR_BASE(base, w, h)	((base) + NV12N_Y_SIZE((w), (h)))
+-#define NV12N_10B_Y_8B_SIZE(w, h)	(__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
+-#define NV12N_10B_Y_2B_SIZE(w, h)	((__ALIGN_UP((w) / 4, 16) * __ALIGN_UP((h), 16) + 64))
+-#define NV12N_10B_CBCR_8B_SIZE(w, h)	(__ALIGN_UP((__ALIGN_UP((w), 64) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
+-#define NV12N_10B_CBCR_2B_SIZE(w, h)	((__ALIGN_UP((w) / 4, 16) * (__ALIGN_UP((h), 16) / 2) + 64))
+-#define NV12N_10B_CBCR_BASE(base, w, h)	((base) + NV12N_10B_Y_8B_SIZE((w), (h)) + NV12N_10B_Y_2B_SIZE((w), (h)))
+-
+-#define YUV420N_Y_SIZE(w, h)		(__ALIGN_UP((w), 16) * __ALIGN_UP((h), 16) + 256)
+-#define YUV420N_CB_SIZE(w, h)		(__ALIGN_UP((__ALIGN_UP((w) / 2, 16) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
+-#define YUV420N_CR_SIZE(w, h)		(__ALIGN_UP((__ALIGN_UP((w) / 2, 16) * (__ALIGN_UP((h), 16) / 2) + 256), 16))
+-#define YUV420N_CB_BASE(base, w, h)	((base) + YUV420N_Y_SIZE((w), (h)))
+-#define YUV420N_CR_BASE(base, w, h)	(YUV420N_CB_BASE((base), (w), (h)) + YUV420N_CB_SIZE((w), (h)))
+-
+-#define NV12M_Y_SIZE(w, h)		(__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
+-#define NV12M_CBCR_SIZE(w, h)		((__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) / 2) + 256)
+-#define NV12M_Y_2B_SIZE(w, h)		(__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) + 256)
+-#define NV12M_CBCR_2B_SIZE(w, h)	((__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) / 2) + 256)
+-
+-#define NV16M_Y_SIZE(w, h)		(__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
+-#define NV16M_CBCR_SIZE(w, h)		(__ALIGN_UP((w), 64) * __ALIGN_UP((h), 16) + 256)
+-#define NV16M_Y_2B_SIZE(w, h)		(__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) + 256)
+-#define NV16M_CBCR_2B_SIZE(w, h)	(__ALIGN_UP((w / 4), 16) * __ALIGN_UP((h), 16) + 256)
+-
+-#define S10B_8B_STRIDE(w)		(__ALIGN_UP((w), 64))
+-#define S10B_2B_STRIDE(w)		(__ALIGN_UP(((w + 3)/ 4), 16))
+-
+-/* SBWC */
+-#define SBWC_8B_STRIDE(w)		(128 * (((w) + 31) / 32))
+-#define SBWC_10B_STRIDE(w)		(160 * (((w) + 31) / 32))
+-#define SBWC_HEADER_STRIDE(w)		((((((w) + 63) / 64) + 15) / 16) * 16)
+-
+-#define SBWC_8B_Y_SIZE(w, h)		((SBWC_8B_STRIDE(w) * ((__ALIGN_UP((h), 16) + 3) / 4)) + 64)
+-#define SBWC_8B_Y_HEADER_SIZE(w, h)	__ALIGN_UP(((SBWC_HEADER_STRIDE(w) * ((__ALIGN_UP((h), 16) + 3) / 4)) + 256), 32)
+-#define SBWC_8B_CBCR_SIZE(w, h)		((SBWC_8B_STRIDE(w) * (((__ALIGN_UP((h), 16) / 2) + 3) / 4)) + 64)
+-#define SBWC_8B_CBCR_HEADER_SIZE(w, h)	((SBWC_HEADER_STRIDE(w) * (((__ALIGN_UP((h), 16) / 2) + 3) / 4)) + 128)
+-
+-#define SBWC_10B_Y_SIZE(w, h)		((SBWC_10B_STRIDE(w) * ((__ALIGN_UP((h), 16) + 3) / 4)) + 64)
+-#define SBWC_10B_Y_HEADER_SIZE(w, h)	__ALIGN_UP((((__ALIGN_UP((w), 16) * __ALIGN_UP((h), 16) * 2) + 256) - SBWC_10B_Y_SIZE(w, h)), 32)
+-#define SBWC_10B_CBCR_SIZE(w, h)	((SBWC_10B_STRIDE(w) * (((__ALIGN_UP((h), 16) / 2) + 3) / 4)) + 64)
+-#define SBWC_10B_CBCR_HEADER_SIZE(w, h)	(((__ALIGN_UP((w), 16) * __ALIGN_UP((h), 16)) + 256) - SBWC_10B_CBCR_SIZE(w, h))
+-
+-/* SBWC - single fd */
+-#define SBWC_8B_CBCR_BASE(base, w, h)	((base) + SBWC_8B_Y_SIZE(w, h) + SBWC_8B_Y_HEADER_SIZE(w, h))
+-#define SBWC_10B_CBCR_BASE(base, w, h)	((base) + SBWC_10B_Y_SIZE(w, h) + SBWC_10B_Y_HEADER_SIZE(w, h))
+-
+-/* SBWC Lossy */
+-#define SBWCL_8B_STRIDE(w, r)		(((128 * (r)) / 100) * (((w) + 31) / 32))
+-#define SBWCL_10B_STRIDE(w, r)		(((160 * (r)) / 100) * (((w) + 31) / 32))
+-
+-#define SBWCL_8B_Y_SIZE(w, h, r)	((SBWCL_8B_STRIDE(w, r) * ((__ALIGN_UP((h), 16) + 3) / 4)) + 64)
+-#define SBWCL_8B_CBCR_SIZE(w, h, r)	((SBWCL_8B_STRIDE(w, r) * (((__ALIGN_UP((h), 16) / 2) + 3) / 4)) + 64)
+-
+-#define SBWCL_10B_Y_SIZE(w, h, r)	((SBWCL_10B_STRIDE(w, r) * ((__ALIGN_UP((h), 16) + 3) / 4)) + 64)
+-#define SBWCL_10B_CBCR_SIZE(w, h, r)	((SBWCL_10B_STRIDE(w, r) * (((__ALIGN_UP((h), 16) / 2) + 3) / 4)) + 64)
+-
+-#define SBWCL_8B_CBCR_BASE(base, w, h, r)	((base) + SBWCL_8B_Y_SIZE(w, h, r))
+-#define SBWCL_10B_CBCR_BASE(base, w, h, r)	((base) + SBWCL_10B_Y_SIZE(w, h, r))
+-#endif /* __LINUX_VIDEODEV2_EXYNOS_MEDIA_H */
+diff --git a/libexynosgraphicbuffer/Android.bp b/libexynosgraphicbuffer/Android.bp
+index 0b8b3d6..81b4549 100644
+--- a/libexynosgraphicbuffer/Android.bp
++++ b/libexynosgraphicbuffer/Android.bp
+@@ -1,4 +1,3 @@
+-
+ /*
+  * Copyright (C) 2020 Samsung Electronics Co. Ltd.
+  *
+@@ -16,34 +15,38 @@
+  */
+ 
+ cc_library_shared {
+-	name: "libexynosgraphicbuffer",
+-	include_dirs: [
+-		"hardware/samsung_slsi-linaro/exynos/libexynosgraphicbuffer/include",
+-		"hardware/samsung_slsi-linaro/exynos/gralloc3/src",
+-		"hardware/samsung_slsi-linaro/exynos/include",
+-	],
+-	srcs: [
+-		"gralloc3/exynos_graphicbuffer_mapper.cpp",
+-		"gralloc3/exynos_graphicbuffer_meta.cpp",
+-	],
+-	shared_libs: [
+-		"libcutils",
+-		"libui",
+-		"liblog",
+-		"libhardware",
+-		"android.hardware.graphics.allocator@2.0",
+-		"android.hardware.graphics.allocator@3.0",
+-		"android.hardware.graphics.allocator@4.0",
+-		"android.hardware.graphics.common@1.2",
+-		"android.hardware.graphics.mapper@2.0",
+-		"android.hardware.graphics.mapper@2.1",
+-		"android.hardware.graphics.mapper@3.0",
+-		"android.hardware.graphics.mapper@4.0",
+-		"libgralloctypes",
+-		"libhidlbase",
+-	],
+-	export_include_dirs: [
+-		"include",
+-	],
+-	vendor: true,
++    name: "libexynosgraphicbuffer",
++    defaults: [
++        "libexynos_headers_c2_defaults",
++    ],
++    include_dirs: [
++        "hardware/samsung_slsi-linaro/exynos/include",
++        "hardware/samsung_slsi-linaro/exynos/gralloc4/src",
++    ],
++    srcs: [
++        "gralloc4/exynos_graphicbuffer_meta.cpp",
++        "gralloc4/exynos_graphicbuffer_mapper.cpp",
++        "gralloc4/ion_helper.cpp",
++    ],
++    shared_libs: [
++        "libcutils",
++        "liblog",
++        "libhardware",
++        "libgralloctypes",
++        "libhidlbase",
++        "libui",
++        "android.hardware.graphics.allocator@2.0",
++        "android.hardware.graphics.allocator@3.0",
++        "android.hardware.graphics.allocator@4.0",
++        "android.hardware.graphics.common@1.2",
++        "android.hardware.graphics.mapper@2.0",
++        "android.hardware.graphics.mapper@2.1",
++        "android.hardware.graphics.mapper@3.0",
++        "android.hardware.graphics.mapper@4.0",
++        "libion_exynos",
++    ],
++    export_include_dirs: [
++        "include",
++    ],
++    vendor: true,
+ }
+diff --git a/libexynosgraphicbuffer/gralloc3/exynos_graphicbuffer_mapper.cpp b/libexynosgraphicbuffer/gralloc3/exynos_graphicbuffer_mapper.cpp
+deleted file mode 100644
+index f6acd62..0000000
+--- a/libexynosgraphicbuffer/gralloc3/exynos_graphicbuffer_mapper.cpp
++++ /dev/null
+@@ -1,34 +0,0 @@
+-/*
+- * Copyright (C) 2020 Samsung Electronics Co. Ltd.
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include <ui/Gralloc.h>
+-#include "ExynosGraphicBuffer.h"
+-
+-using namespace android;
+-using namespace vendor::graphics;
+-
+-status_t ExynosGraphicBufferMapper::lock64(buffer_handle_t handle, uint64_t usage, const Rect& bounds,
+-	void** vaddr, int32_t* outBytesPerPixel, int32_t* outBytesPerStride)
+-{
+-	return lockAsync(handle, usage, usage, bounds, vaddr,
+-			-1, outBytesPerPixel, outBytesPerStride);
+-}
+-
+-status_t ExynosGraphicBufferMapper::lockYCbCr64(buffer_handle_t handle,
+-	uint64_t usage, const Rect& bounds, android_ycbcr *ycbcr)
+-{
+-	return getGrallocMapper().lock(handle, usage, bounds, -1, ycbcr);
+-}
+diff --git a/libexynosgraphicbuffer/gralloc3/exynos_graphicbuffer_meta.cpp b/libexynosgraphicbuffer/gralloc3/exynos_graphicbuffer_meta.cpp
+deleted file mode 100644
+index e7a38f1..0000000
+--- a/libexynosgraphicbuffer/gralloc3/exynos_graphicbuffer_meta.cpp
++++ /dev/null
+@@ -1,214 +0,0 @@
+-/*
+- * Copyright (C) 2020 Samsung Electronics Co. Ltd.
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include <log/log.h>
+-#include "ExynosGraphicBuffer.h"
+-#include "mali_gralloc_buffer.h"
+-#include "gralloc_buffer_priv.h"
+-
+-#define UNUSED(x) ((void)x)
+-
+-using namespace android;
+-using namespace vendor::graphics;
+-
+-int ExynosGraphicBufferMeta::is_afbc(buffer_handle_t buffer_hnd_p)
+-{
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(buffer_hnd_p);
+-
+-	if (!gralloc_hnd)
+-		return 0;
+-
+-	return gralloc_hnd->is_compressible;
+-}
+-
+-#define GRALLOC_META_GETTER(__type__, __name__, __member__) \
+-__type__ ExynosGraphicBufferMeta::get_##__name__(buffer_handle_t hnd) \
+-{ \
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd); \
+-	if (!gralloc_hnd) return 0; \
+-	return gralloc_hnd->__member__; \
+-} \
+-
+-
+-GRALLOC_META_GETTER(uint32_t, format, format);
+-GRALLOC_META_GETTER(uint64_t, internal_format, internal_format);
+-GRALLOC_META_GETTER(uint64_t, frameworkFormat, req_format);
+-
+-GRALLOC_META_GETTER(int, width, width);
+-GRALLOC_META_GETTER(int, height, height);
+-GRALLOC_META_GETTER(uint32_t, stride, stride);
+-GRALLOC_META_GETTER(uint32_t, vstride, plane_info[0].alloc_height);
+-
+-GRALLOC_META_GETTER(uint64_t, producer_usage, producer_usage);
+-GRALLOC_META_GETTER(uint64_t, consumer_usage, consumer_usage);
+-
+-GRALLOC_META_GETTER(uint64_t, flags, flags);
+-
+-int ExynosGraphicBufferMeta::get_dataspace(buffer_handle_t hnd)
+-{
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
+-
+-	if (!gralloc_hnd)
+-		return -1;
+-
+-	int attr_fd = gralloc_hnd->get_share_attr_fd();
+-	if (attr_fd < 0)
+-	{
+-		ALOGE("Shared attribute region not available to be mapped");
+-		return -1;
+-	}
+-	attr_region* region;
+-	region = (attr_region *) mmap(NULL, sizeof(attr_region), PROT_READ, MAP_SHARED, attr_fd, 0);
+-	if (region == NULL)
+-		return -1;
+-	else if (region == MAP_FAILED)
+-		return -1;
+-
+-	int dataspace = region->force_dataspace == -1 ? region->dataspace : region->force_dataspace;
+-
+-	munmap(region, sizeof(attr_region));
+-
+-	return dataspace;
+-}
+-
+-int ExynosGraphicBufferMeta::get_fd(buffer_handle_t hnd, int num)
+-{
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
+-
+-	if (!gralloc_hnd)
+-		return -1;
+-
+-	if (num > 2)
+-		return -1;
+-
+-	return gralloc_hnd->fds[num];
+-}
+-
+-int ExynosGraphicBufferMeta::get_size(buffer_handle_t hnd, int num)
+-{
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
+-
+-	if (!gralloc_hnd)
+-		return 0;
+-
+-	if (num > 2)
+-		return 0;
+-
+-	return gralloc_hnd->sizes[num];
+-}
+-
+-
+-uint64_t ExynosGraphicBufferMeta::get_usage(buffer_handle_t hnd)
+-{
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
+-
+-	if (!gralloc_hnd)
+-		return 0;
+-
+-	return gralloc_hnd->producer_usage | gralloc_hnd->consumer_usage;
+-}
+-
+-void* ExynosGraphicBufferMeta::get_video_metadata(buffer_handle_t hnd)
+-{
+-	private_handle_t *gralloc_hnd =
+-		static_cast<private_handle_t *>(const_cast<native_handle_t *>(hnd));
+-
+-	if (!gralloc_hnd)
+-		return nullptr;
+-
+-	if (gralloc_hnd->flags &
+-		(private_handle_t::PRIV_FLAGS_USES_3PRIVATE_DATA | private_handle_t::PRIV_FLAGS_USES_2PRIVATE_DATA))
+-	{
+-		int idx = -1;
+-
+-		if (gralloc_hnd->flags & private_handle_t::PRIV_FLAGS_USES_2PRIVATE_DATA)
+-			idx = 1;
+-		else if (gralloc_hnd->flags & private_handle_t::PRIV_FLAGS_USES_3PRIVATE_DATA)
+-			idx = 2;
+-
+-		if (gralloc_hnd->bases[idx] == 0)
+-			ALOGE("buffer_handle(%p) did not map video metadata", hnd);
+-
+-		return reinterpret_cast<void*>(gralloc_hnd->bases[idx]);
+-	}
+-	else
+-	{
+-		ALOGE("buffer_handle(%p) does not contain video metadata", hnd);
+-		return nullptr;
+-	}
+-}
+-
+-int ExynosGraphicBufferMeta::get_video_metadata_fd(buffer_handle_t hnd)
+-{
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
+-
+-	if (!gralloc_hnd)
+-		return -EINVAL;
+-
+-	int idx = -1;
+-
+-	if (gralloc_hnd->flags & ExynosGraphicBufferMeta::PRIV_FLAGS_USES_2PRIVATE_DATA)
+-		idx = 1;
+-	else if (gralloc_hnd->flags & ExynosGraphicBufferMeta::PRIV_FLAGS_USES_3PRIVATE_DATA)
+-		idx = 2;
+-
+-	if (idx < 0)
+-		return -EINVAL;
+-
+-	return gralloc_hnd->fds[idx];
+-}
+-
+-/* This function is not supported with gralloc3. return nullptr */
+-void* ExynosGraphicBufferMeta::get_video_metadata_roiinfo(buffer_handle_t hnd)
+-{
+-	UNUSED(hnd);
+-	return nullptr;
+-}
+-
+-void ExynosGraphicBufferMeta::init(const buffer_handle_t handle)
+-{
+-	const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(handle);
+-
+-	if (!gralloc_hnd)
+-		return;
+-
+-	fd  = gralloc_hnd->fds[0];
+-	fd1 = gralloc_hnd->fds[1];
+-	fd2 = gralloc_hnd->fds[2];
+-
+-	size  = gralloc_hnd->sizes[0];
+-	size1 = gralloc_hnd->sizes[1];
+-	size2 = gralloc_hnd->sizes[2];
+-
+-	internal_format = gralloc_hnd->internal_format;
+-	frameworkFormat = gralloc_hnd->req_format;
+-
+-	width  = gralloc_hnd->width;
+-	height = gralloc_hnd->height;
+-	stride  = gralloc_hnd->stride;;
+-	vstride = gralloc_hnd->plane_info[0].alloc_height;
+-
+-	producer_usage = gralloc_hnd->producer_usage;
+-	consumer_usage = gralloc_hnd->consumer_usage;
+-
+-	flags = gralloc_hnd->flags;
+-}
+-
+-ExynosGraphicBufferMeta::ExynosGraphicBufferMeta(buffer_handle_t handle)
+-{
+-	init(handle);
+-}
+-
+diff --git a/libexynosgraphicbuffer/gralloc4/README.txt b/libexynosgraphicbuffer/gralloc4/README.txt
+new file mode 100644
+index 0000000..8b0721b
+--- /dev/null
++++ b/libexynosgraphicbuffer/gralloc4/README.txt
+@@ -0,0 +1,171 @@
++# ExynosGraphicBuffer
++
++libexynosgraphicbuffer abstracts away the gralloc version used by the system.
++So vendor modules that need to allocate/map buffers or look into a gralloc buffer's private_handle
++don't need to depend on a specific version of gralloc or allocator/mapper interfaces.
++
++
++To use libexynosgraphicbuffer add it as a shared library to your module and
++#include <ExynosGraphicBuffer.h>
++
++Location of header:
++/hardware/samsung_slsi-linaro/exynos/include
++
++Location of source code:
++/hardware/samsung_slsi-linaro/exynos/gralloc3/libexynosgraphicbuffer
++/hardware/samsung_slsi-linaro/exynos/gralloc4/libexynosgraphicbuffer (will be added with gralloc4)
++
++
++
++### How to look at the buffer handle's metadata ###
++
++Standard metadata stored in the handle as value
++
++    ExynosGraphicBufferMeta gmeta;
++    gmeta.init(dst_handle);
++
++                or
++
++    ExynosGraphicBufferMeta gmeta(dst_handle);
++
++
++    gmeta.fd
++    gmeta.width
++    gmeta.format
++    .....
++    etc
++
++    Please refer to ExynosGraphicBufferMeta class to which values are available.
++    Please contact <sy.byeon@samsung.com> if you need access to metadata not preset here!
++
++
++Dynamic metadata (stored as file descriptor)
++
++  Get them by calling static functions of ExynosGraphicBufferMeta
++
++- AFBC:
++        static int is_afbc(buffer_handle_t);
++
++        Returns 1 if buffer is compressed with AFBC (AFBC 1.0)
++        Returns 0 if buffer is not compressed.
++
++        e.g:
++                ExynosGraphicBufferMeta::is_afbc(handle);
++
++- Video MetaData:
++        static void* get_video_metadata(buffer_handle_t);
++
++        Returns the address of video metadata that must be type cast to video metadata struct by
++        the user.
++
++        Please DO NOT FREE this address!
++
++        e.g:
++            metaData = (ExynosVideoMeta*)ExynosGraphicBufferMeta::get_video_metadata(bufferHandle);
++
++- Buffer align information (needed by HWC)
++
++        static int get_pad_align(buffer_handle_t, pad_align_t *pad_align);
++
++        pad_align_t struct is defined in ExynosGraphicBuffer.h header
++        and gets filled with short int type.
++
++        pad_align->align.w
++        pad_align->align.h
++        pad_align->pad.w
++        pad_align->pad.h
++
++
++### How to lock/unlock buffers ###
++
++1) Get a Singleton instance of ExynosGraphicBufferMapper:
++
++    static ExynosGraphicBufferMapper& gmapper(ExynosGraphicBufferMapper::get());
++
++2) Create Rect object that will be used as input to mapper function (and android_ycbcr object
++   if locking YUV buffers)
++
++        Android::Rect bounds(width, height);
++        android_ycbcr outLayout;
++
++
++   Android::Rect class is defined in /frameworks/native/libs/ui/include_vndk/ui/Rect.h
++   android_ycbcr struct is diefeind in /system/core/libsystem/include/system/graphics.h
++
++   Both headers should get included if you include ExynosGraphicBuffer.h
++
++3) lock the buffer:
++   To make sure you use 64-bit usages while locking the buffer:
++        status_t err = gmapper.lock64(bufferHandle, 64bit_usage, bounds, &vaddr);
++        status_t err = gmapper.lockYCbCr64(bufferHandle, 64_bit_usage, bounds, &outLayout);
++
++   You can still use the default mapper functions in the original GraphicBufferMapper class:
++        status_t err = gmapper.lock(....);
++
++   Refer to following header if you need to use more mapper functions:
++        /frameworks/native/libs/ui/include_vndk/ui/GraphicBufferMapper.h
++
++4) unlock the buffer:
++    gmapper.unlock(bufferHandle);
++
++
++### How to allocate buffers ###
++
++1) Get a Singleton instnace of ExynosGraphicBufferAllocator:
++    ExynosGraphicBufferAllocator& gAllocator(ExynosGraphicBufferAllocator::get());
++
++2) Allocate buffer
++    status_t error = gAllocator.allocate(width, height, format, layer_count, allocUsage, &dstBuffer, &dstStride, "requestorName");
++
++3) To free the buffer
++    gAllocator.free(freeBuffer.bufferHandle);
++
++    You can still use the default allocator functions in the original GraphicBufferAllocator class:
++
++    Refer to following header if you need to use more mapper functions:
++        /frameworks/native/libs/ui/include_vndk/ui/GraphicBufferAllocator.h
++
++
++### New name for S.LSI specific USAGES ###
++
++New usages names can be accessed by adding the namespace containing them:
++using namespace vendor::graphics
++    or
++using vendor::graphics::BufferUsage
++using vendor::graphics::ExynosGraphicBufferUsage
++    or directly by
++vendor::graphics::BufferUsage::<USAGE>
++vendor::graphics::ExynosGraphicBufferUsage::<USAGE>
++
++
++*** gralloc1 default usages can still be used ***
++They remain so the users of libexynosgraphicbuffer don't have to change too much code when moving
++over to libexynosgraphicbuffer.
++But I recommend moving over the Usages declared in
++        /hardware/interfaces/graphics/common/1.0/types.hal
++
++   Instead of using GRALLOC1_PRODUCE_USAGE_VIDEO_DECORDER please consider using
++   BufferUsage::VIDEO_DECORDER
++
++
++*** But S.LSI specific usages have been RENAMED ***
++
++/* S.LSI specific usages */
++enum ExynosGraphicBufferUsage {
++        PROTECTED_DPB                   = 1ULL << 28,
++        NO_AFBC                         = 1ULL << 29,
++        CAMERA_RESERVED                 = 1ULL << 30,
++        SECURE_CAMERA_RESERVED          = 1ULL << 31,
++        HFR_MODE                        = 1ULL << 57,
++        NOZEROED                        = 1ULL << 58,
++        PRIVATE_NONSECURE               = 1ULL << 59,
++        VIDEO_PRIVATE_DATA              = 1ULL << 60,
++        VIDEO_EXT                       = 1ULL << 61,
++        DAYDREAM_SINGLE_BUFFER_MODE     = 1ULL << 62,
++        YUV_RANGE_FULL                  = 1ULL << 63,
++};
++
++    Instead of using GRALLOC1_PRODUCER_USAGE_CAMERA_RESERVED,
++    plese use ExynosGraphicBufferUsage::CAMERA_RESERVEd.
++
++This change was force to remove confusion between Android default and Exynos only usages.
+diff --git a/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_mali.cpp b/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_mali.cpp
+new file mode 100644
+index 0000000..14a9e34
+--- /dev/null
++++ b/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_mali.cpp
+@@ -0,0 +1,210 @@
++/*
++ * Copyright (C) 2020 Samsung Electronics Co. Ltd.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#define LOG_TAG "ExynosGraphicBufferMali"
++
++#include <ExynosGraphicBufferMali.h>
++#include <drmutils.h>
++#include <exynos_format.h>
++#include <hidl_common/SharedMetadata.h>
++#include <log/log.h>
++
++#define HIDL_COMMON_VERSION_SCALED 120
++#include <mali_gralloc_usages.h>
++
++using namespace vendor::graphics;
++using arm::mapper::common::get_crop_rect;
++typedef aidl::android::hardware::graphics::common::Rect aidlRect;
++
++#define convert_handle(gralloc_hnd, buffer_handle, retval)                                                             \
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(buffer_handle);                        \
++    if (!gralloc_hnd)                                                                                                  \
++        return retval;
++
++int ExynosGraphicBufferMali::get_num_planes(const buffer_handle_t hnd) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    switch (gralloc_hnd->get_alloc_format()) {
++        case HAL_PIXEL_FORMAT_EXYNOS_YV12_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_P:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_P_M:
++            return 3;
++
++        case HAL_PIXEL_FORMAT_YCrCb_420_SP:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_TILED:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_FULL:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_S10B:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_S10B:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_P010_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_10B_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L50:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L75:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC_L50:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC_L75:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L40:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L60:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L80:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L40:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L60:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L80:
++            return 2;
++    }
++
++    return gralloc_hnd->is_multi_plane() ? (gralloc_hnd->plane_info[2].offset == 0 ? 2 : 3) : 1;
++}
++
++uint32_t ExynosGraphicBufferMali::get_offsetInBytes(buffer_handle_t hnd, int plane_num) {
++    return ExynosGraphicBufferMeta::get_plane_offset(hnd, plane_num);
++}
++
++uint32_t ExynosGraphicBufferMali::get_strideInBytes(buffer_handle_t hnd, int plane_num) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    return gralloc_hnd->plane_info[plane_num].byte_stride;
++}
++
++uint32_t ExynosGraphicBufferMali::get_widthInSamples(buffer_handle_t hnd, int plane_num) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    return gralloc_hnd->plane_info[plane_num].alloc_width;
++}
++
++uint32_t ExynosGraphicBufferMali::get_heightInSamples(buffer_handle_t hnd, int plane_num) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    return gralloc_hnd->plane_info[plane_num].alloc_height;
++}
++
++uint32_t ExynosGraphicBufferMali::get_pixel_format_fourcc(buffer_handle_t hnd) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    return drm_fourcc_from_handle(gralloc_hnd);
++}
++
++uint64_t ExynosGraphicBufferMali::get_pixel_format_modifier(buffer_handle_t hnd) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    return drm_modifier_from_handle(gralloc_hnd);
++}
++
++std::vector<ExynosGraphicBufferMali::Rect> ExynosGraphicBufferMali::get_crop_rects(buffer_handle_t hnd) {
++    convert_handle(handle, hnd, {});
++
++    const int num_planes = get_num_planes(hnd);
++    std::vector<ExynosGraphicBufferMali::Rect> crops(num_planes);
++
++    for (size_t plane_index = 0; plane_index < num_planes; ++plane_index) {
++        /* Set the default crop rectangle. Android mandates that it must fit [0, 0, widthInSamples, heightInSamples]
++         * We always require using the requested width and height for the crop rectangle size.
++         * For planes > 0 the size might need to be scaled, but since we only use plane[0] for crop set it to the
++         * Android default of [0, 0, widthInSamples, heightInSamples] for other planes.
++         */
++        aidl::android::hardware::graphics::common::Rect rect = {
++            .top = 0,
++            .left = 0,
++            .right = static_cast<int32_t>(handle->plane_info[plane_index].alloc_width),
++            .bottom = static_cast<int32_t>(handle->plane_info[plane_index].alloc_height)};
++
++        if (plane_index == 0) {
++            std::optional<aidlRect> crop_rect;
++            get_crop_rect(handle, &crop_rect);
++            if (crop_rect.has_value()) {
++                rect = crop_rect.value();
++            } else {
++                rect = {.top = 0, .left = 0, .right = handle->width, .bottom = handle->height};
++            }
++        }
++        crops[plane_index].top = rect.top;
++        crops[plane_index].left = rect.left;
++        crops[plane_index].right = rect.right;
++        crops[plane_index].bottom = rect.bottom;
++    }
++
++    return crops;
++}
++
++uint64_t ExynosGraphicBufferMali::get_total_alloc_size(buffer_handle_t hnd) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    uint64_t total_size = 0;
++    for (int fidx = 0; fidx < gralloc_hnd->fd_count; fidx++) {
++        total_size += gralloc_hnd->alloc_sizes[fidx];
++    }
++
++    return total_size;
++}
++
++uint32_t ExynosGraphicBufferMali::get_layer_count(buffer_handle_t hnd) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    return gralloc_hnd->layer_count;
++}
++
++bool ExynosGraphicBufferMali::check_plane_is_on_new_fd(buffer_handle_t hnd, int plane) {
++    convert_handle(gralloc_hnd, hnd, false);
++
++    return gralloc_hnd->plane_info[plane].fd_idx == plane;
++}
++
++int ExynosGraphicBufferMali::get_plane_fd(buffer_handle_t hnd, int plane) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    //#define MALI_GRALLOC_INTFMT_FMT_MASK  0x00000000ffffffffULL
++    uint64_t base_format = gralloc_hnd->alloc_format & MALI_GRALLOC_INTFMT_FMT_MASK;
++
++    switch (base_format) {
++        case HAL_PIXEL_FORMAT_EXYNOS_YV12_M: {
++            if (plane == 1) {
++                return gralloc_hnd->fds[2];
++            } else if (plane == 2) {
++                return gralloc_hnd->fds[1];
++            }
++        } break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_P_M: // HAL_PIXEL_FORMAT_I420:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_S10B:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_PRIV:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M: // HAL_PIXEL_FORMAT_YCbCr_420_SP: //HAL_PIXEL_FORMAT_NV12:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_FULL: // HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_FULL
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_P010_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_TILED: // HAL_PIXEL_FORMAT_YCbCr_420_SP_TILED:
++        {
++            if (plane == 1) {
++                return gralloc_hnd->fds[1];
++            } else if (plane == 2) {
++                return gralloc_hnd->fds[2];
++            }
++        }
++    }
++
++    return gralloc_hnd->fds[0];
++}
++
++bool ExynosGraphicBufferMali::check_usage_afbc_padding(buffer_handle_t hnd, uint64_t usage) {
++    convert_handle(gralloc_hnd, hnd, -EINVAL);
++
++    return (usage & MALI_GRALLOC_USAGE_AFBC_PADDING) == MALI_GRALLOC_USAGE_AFBC_PADDING;
++}
++
++/* Mali interface end */
+diff --git a/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_mapper.cpp b/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_mapper.cpp
+new file mode 100644
+index 0000000..292db77
+--- /dev/null
++++ b/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_mapper.cpp
+@@ -0,0 +1,102 @@
++/*
++ * Copyright (C) 2020 Samsung Electronics Co. Ltd.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include <ExynosGraphicBuffer.h>
++#include <exynos_format.h>
++#include <gralloc_helper.h>
++#include <log/log.h>
++#include <mali_gralloc_buffer.h>
++#include <mali_gralloc_formats.h>
++#include <ui/Gralloc.h>
++
++using namespace android;
++using namespace vendor::graphics;
++
++status_t ExynosGraphicBufferMapper::lock64(buffer_handle_t handle, uint64_t usage, const Rect &bounds, void **vaddr,
++                                           int32_t *outBytesPerPixel, int32_t *outBytesPerStride) {
++    (void)outBytesPerPixel;
++    (void)outBytesPerStride;
++    return lockAsync(handle, usage, usage, bounds, vaddr, -1);
++}
++
++status_t ExynosGraphicBufferMapper::lockYCbCr64(buffer_handle_t handle, uint64_t usage, const Rect &bounds,
++                                                android_ycbcr *ycbcr) {
++    status_t err = getGrallocMapper().lock(handle, usage, bounds, -1, ycbcr);
++
++    if (!(usage & ExynosGraphicBufferUsage::VIDEO_PRIVATE_DATA))
++        return err;
++
++    /* TODO: clean this typecasting... */
++    const private_handle_t *const hnd = (private_handle_t *)handle;
++
++    switch (hnd->alloc_format & MALI_GRALLOC_INTFMT_FMT_MASK) {
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_10B_SBWC:
++            ycbcr->cb = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC:
++            ycbcr->y = (void *)(hnd->bases[0]);
++            ycbcr->cb = (void *)(hnd->bases[1]);
++            [[fallthrough]];
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L50:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L75:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L40:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L60:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L80:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_YCrCb_420_SP:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC_L50:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC_L75:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L40:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L60:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L80:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_FULL:
++            ycbcr->cb = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_S10B:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_S10B:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_P010_M:
++            ycbcr->cr = (void *)(hnd->attr_base);
++            break;
++        default:
++            break;
++    }
++
++    return err;
++}
+diff --git a/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_meta.cpp b/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_meta.cpp
+new file mode 100644
+index 0000000..00b46f2
+--- /dev/null
++++ b/libexynosgraphicbuffer/gralloc4/exynos_graphicbuffer_meta.cpp
+@@ -0,0 +1,334 @@
++/*
++ * Copyright (C) 2020 Samsung Electronics Co. Ltd.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#define LOG_TAG "ExynosGraphicBuffer"
++
++#include <ExynosGraphicBufferCore.h>
++#include <ExynosGraphicBufferUtils.h>
++#include <hidl_common/SharedMetadata_struct.h>
++#include <log/log.h>
++#include <mali_gralloc_buffer.h>
++#include <mali_gralloc_formats.h>
++
++using namespace android;
++using namespace vendor::graphics;
++
++using aidl::android::hardware::graphics::common::Dataspace;
++using arm::mapper::common::shared_metadata;
++
++#define UNUSED(x) ((void)x)
++#define SZ_4k 0x1000
++
++uint64_t ExynosGraphicBufferMeta::get_metadata_size(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd) {
++        ALOGE("gralloc handle is null");
++        return 0;
++    }
++
++    return gralloc_hnd->attr_size;
++}
++
++int ExynosGraphicBufferMeta::get_video_metadata_fd(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return -EINVAL;
++
++    uint64_t usage = gralloc_hnd->producer_usage | gralloc_hnd->consumer_usage;
++
++    if (usage & ExynosGraphicBufferUsage::VIDEO_PRIVATE_DATA)
++        return gralloc_hnd->get_share_attr_fd();
++    else
++        return -EINVAL;
++}
++
++int ExynosGraphicBufferMeta::get_dataspace(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return -1;
++
++    int attr_fd = gralloc_hnd->get_share_attr_fd();
++
++    if (attr_fd < 0)
++        return -1;
++
++    shared_metadata *metadata = (shared_metadata *)mmap(0, sizeof(shared_metadata), PROT_READ, MAP_SHARED, attr_fd, 0);
++    std::optional<Dataspace> dataspace = metadata->dataspace.to_std_optional();
++
++    int32_t ret = static_cast<int32_t>(dataspace.value_or(Dataspace::UNKNOWN));
++
++    munmap(metadata, sizeof(shared_metadata));
++
++    return ret;
++}
++
++int ExynosGraphicBufferMeta::set_dataspace(buffer_handle_t hnd, android_dataspace_t dataspace) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return -1;
++
++    int attr_fd = gralloc_hnd->get_share_attr_fd();
++
++    if (attr_fd < 0)
++        return -1;
++
++    shared_metadata *metadata =
++        (shared_metadata *)mmap(0, sizeof(shared_metadata), PROT_READ | PROT_WRITE, MAP_SHARED, attr_fd, 0);
++    metadata->dataspace = static_cast<Dataspace>(dataspace);
++    munmap(metadata, sizeof(shared_metadata));
++
++    return 0;
++}
++
++int ExynosGraphicBufferMeta::is_afbc(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return 0;
++
++    if (gralloc_hnd->alloc_format & MALI_GRALLOC_INTFMT_AFBCENABLE_MASK)
++        return 1;
++
++    return 0;
++}
++
++#define GRALLOC_META_NO_IMPL(__type__, __funcname__)                                                                   \
++    __type__ ExynosGraphicBufferMeta::__funcname__(buffer_handle_t hnd) {                                              \
++        UNUSED(hnd);                                                                                                   \
++        return {};                                                                                                     \
++    }
++
++GRALLOC_META_NO_IMPL(bool, is_sajc);
++GRALLOC_META_NO_IMPL(int32_t, get_sajc_key_offset);
++GRALLOC_META_NO_IMPL(int32_t, get_sajc_independent_block_size);
++
++GRALLOC_META_NO_IMPL(int32_t, get_sub_format);
++GRALLOC_META_NO_IMPL(int32_t, get_sub_stride);
++GRALLOC_META_NO_IMPL(int32_t, get_sub_vstride);
++GRALLOC_META_NO_IMPL(bool, get_sub_valid);
++
++#define GRALLOC_META_GETTER(__type__, __name__, __member__)                                                            \
++    __type__ ExynosGraphicBufferMeta::get_##__name__(buffer_handle_t hnd) {                                            \
++        const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);                              \
++        if (!gralloc_hnd)                                                                                              \
++            return 0;                                                                                                  \
++        return gralloc_hnd->__member__;                                                                                \
++    }
++
++uint32_t ExynosGraphicBufferMeta::get_format(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++    if (!gralloc_hnd)
++        return 0;
++
++    return static_cast<uint32_t>(gralloc_hnd->alloc_format);
++}
++
++uint64_t ExynosGraphicBufferMeta::get_internal_format(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++    if (!gralloc_hnd)
++        return 0;
++
++    return static_cast<uint64_t>(gralloc_hnd->alloc_format & MALI_GRALLOC_INTFMT_FMT_MASK);
++}
++
++GRALLOC_META_GETTER(int, num_image_fds, fd_count);
++GRALLOC_META_GETTER(uint64_t, frameworkFormat, req_format);
++
++GRALLOC_META_GETTER(int, width, width);
++GRALLOC_META_GETTER(int, height, height);
++GRALLOC_META_GETTER(uint32_t, stride, stride);
++GRALLOC_META_GETTER(uint32_t, vstride, plane_info[0].alloc_height);
++
++GRALLOC_META_GETTER(uint64_t, buffer_id, backing_store_id);
++GRALLOC_META_GETTER(uint64_t, producer_usage, producer_usage);
++GRALLOC_META_GETTER(uint64_t, consumer_usage, consumer_usage);
++
++GRALLOC_META_GETTER(uint64_t, flags, flags);
++
++uint32_t ExynosGraphicBufferMeta::get_cstride(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return 0;
++
++    uint32_t stride = gralloc_hnd->plane_info[1].alloc_width;
++    if (is_semi_planar(static_cast<uint64_t>(gralloc_hnd->alloc_format))) {
++        stride = gralloc_hnd->plane_info[0].alloc_width;
++    }
++
++    return stride;
++}
++
++int ExynosGraphicBufferMeta::get_fd(buffer_handle_t hnd, int num) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return -1;
++
++    if (num > 2)
++        return -1;
++
++    return gralloc_hnd->fds[num];
++}
++
++int ExynosGraphicBufferMeta::get_size(buffer_handle_t hnd, int num) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return 0;
++
++    if (num > 2)
++        return 0;
++
++    return gralloc_hnd->alloc_sizes[num];
++}
++
++uint64_t ExynosGraphicBufferMeta::get_usage(buffer_handle_t hnd) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return 0;
++
++    return gralloc_hnd->producer_usage | gralloc_hnd->consumer_usage;
++}
++
++void *ExynosGraphicBufferMeta::get_video_metadata(buffer_handle_t hnd) {
++    private_handle_t *gralloc_hnd = static_cast<private_handle_t *>(const_cast<native_handle_t *>(hnd));
++
++    if (!gralloc_hnd)
++        return nullptr;
++
++    return gralloc_hnd->attr_base;
++}
++
++void *ExynosGraphicBufferMeta::get_video_metadata_roiinfo(buffer_handle_t hnd) {
++    private_handle_t *gralloc_hnd = static_cast<private_handle_t *>(const_cast<native_handle_t *>(hnd));
++
++    if (!gralloc_hnd)
++        return nullptr;
++
++    if (gralloc_hnd->get_usage() & ExynosGraphicBufferUsage::ROIINFO)
++        return static_cast<char *>(gralloc_hnd->attr_base) + SZ_4k * 2;
++
++    return nullptr;
++}
++
++int ExynosGraphicBufferMeta::get_pad_align(buffer_handle_t hnd, pad_align_t *pad_align) {
++    UNUSED(pad_align);
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return -EINVAL;
++
++    return 0;
++}
++
++int64_t ExynosGraphicBufferMeta::get_plane_offset(buffer_handle_t hnd, int plane_num) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd)
++        return -EINVAL;
++
++    return gralloc_hnd->plane_info[plane_num].offset;
++}
++
++int64_t ExynosGraphicBufferMeta::get_sub_plane_offset(buffer_handle_t hnd, int plane_num) {
++    UNUSED(hnd);
++    UNUSED(plane_num);
++    return -1;
++}
++
++int ExynosGraphicBufferMeta::set_sub_valid(buffer_handle_t hnd, bool valid) {
++    UNUSED(hnd);
++    UNUSED(valid);
++    return -1;
++}
++
++void ExynosGraphicBufferMeta::dump_hnd(buffer_handle_t hnd, const char *str) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(hnd);
++
++    if (!gralloc_hnd) {
++        ALOGE("gralloc handle is null");
++        return;
++    }
++
++    gralloc_hnd->dump(str);
++}
++
++void ExynosGraphicBufferMeta::dump(const char *str) {
++    ALOGE("[%s] "
++          "fd(%d %d %d) "
++          "size(%d %d %d) "
++          "format(0x%" PRIx32 ") "
++          "internal_format(0x%" PRIx64 ") "
++          "framework_format(%d) "
++          "w/h(%d %d) "
++          "stride(0x%" PRIu32 ") "
++          "vstride(0x%" PRIu32 ") "
++          "producer_usage(0x%" PRIx64 ") "
++          "consumer_usage(0x%" PRIx64 ") "
++          "flag(%d)",
++          str, fd, fd1, fd2, size, size1, size2, format, internal_format, frameworkFormat, width, height, stride,
++          vstride, producer_usage, consumer_usage, flags);
++}
++
++void ExynosGraphicBufferMeta::init(const buffer_handle_t handle) {
++    const private_handle_t *gralloc_hnd = static_cast<const private_handle_t *>(handle);
++
++    if (!gralloc_hnd)
++        return;
++
++    fd = gralloc_hnd->fds[0];
++    fd1 = gralloc_hnd->fds[1];
++    fd2 = gralloc_hnd->fds[2];
++
++    size = gralloc_hnd->alloc_sizes[0];
++    size1 = gralloc_hnd->alloc_sizes[1];
++    size2 = gralloc_hnd->alloc_sizes[2];
++
++    uint64_t usage = gralloc_hnd->producer_usage | gralloc_hnd->consumer_usage;
++    if (usage & ExynosGraphicBufferUsage::VIDEO_PRIVATE_DATA) {
++        switch (gralloc_hnd->get_share_attr_fd_index()) {
++            case 1:
++                size1 = gralloc_hnd->attr_size;
++                break;
++            case 2:
++                size2 = gralloc_hnd->attr_size;
++                break;
++        }
++    }
++
++    internal_format = gralloc_hnd->alloc_format & MALI_GRALLOC_INTFMT_FMT_MASK;
++    frameworkFormat = gralloc_hnd->req_format;
++
++    width = gralloc_hnd->width;
++    height = gralloc_hnd->height;
++    stride = gralloc_hnd->stride;
++    vstride = gralloc_hnd->plane_info[0].alloc_height;
++
++    producer_usage = gralloc_hnd->producer_usage;
++    consumer_usage = gralloc_hnd->consumer_usage;
++
++    flags = gralloc_hnd->flags;
++}
++
++ExynosGraphicBufferMeta::ExynosGraphicBufferMeta(buffer_handle_t handle) {
++    init(handle);
++}
+diff --git a/libexynosgraphicbuffer/gralloc4/ion_helper.cpp b/libexynosgraphicbuffer/gralloc4/ion_helper.cpp
+new file mode 100644
+index 0000000..eb2c9ee
+--- /dev/null
++++ b/libexynosgraphicbuffer/gralloc4/ion_helper.cpp
+@@ -0,0 +1,46 @@
++/*
++ * Copyright (C) 2020 Samsung Electronics Co. Ltd.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "ExynosGraphicBuffer.h"
++
++#if defined(NO_ION_HELPER)
++
++int vendor::graphics::ion::get_ion_fd() {
++    return -1;
++}
++
++#else /* NO_ION_HELPER */
++
++#include <hardware/exynos/ion.h>
++#include <log/log.h>
++
++static int ion_client;
++
++int vendor::graphics::ion::get_ion_fd() {
++    if (ion_client <= 0) {
++        ion_client = exynos_ion_open();
++
++        if (ion_client < 0) {
++            int ret = errno;
++            ALOGE("failed to get ion client %s", strerror(ret));
++            return -ret;
++        }
++    }
++
++    return ion_client;
++}
++
++#endif /* NO_ION_HELPER */
+diff --git a/libexynosgraphicbuffer/include/ExynosGraphicBuffer.h b/libexynosgraphicbuffer/include/ExynosGraphicBuffer.h
+index deddec5..02aec92 100644
+--- a/libexynosgraphicbuffer/include/ExynosGraphicBuffer.h
++++ b/libexynosgraphicbuffer/include/ExynosGraphicBuffer.h
+@@ -14,15 +14,16 @@
+  * limitations under the License.
+  */
+ 
+-#ifndef VENDOR_GRAPHIC_BUFFER_H_
+-#define VENDOR_GRAPHIC_BUFFER_H_
++#ifndef EXYNOS_GRAPHIC_BUFFER_H_
++#define EXYNOS_GRAPHIC_BUFFER_H_
+ 
++#include "ExynosGraphicBufferCore.h"
+ #include <cstdint>
+-#include <ui/GraphicTypes.h>
+-#include <ui/GraphicBufferMapper.h>
+ #include <ui/GraphicBufferAllocator.h>
+-#include <ui/Rect.h>
++#include <ui/GraphicBufferMapper.h>
++#include <ui/GraphicTypes.h>
+ #include <ui/PixelFormat.h>
++#include <ui/Rect.h>
+ 
+ /* Gralloc1 usages enum is provided here to ensure backward compatibility
+  * This enum will be deprecated in Android S so please consider switching to
+@@ -37,114 +38,22 @@ namespace graphics {
+ /* Android default usages */
+ typedef android::hardware::graphics::common::V1_2::BufferUsage BufferUsage;
+ 
+-/* S.LSI specific usages */
+-enum ExynosGraphicBufferUsage {
+-	PROTECTED_DPB                   = 1ULL << 28,
+-	NO_AFBC                         = 1ULL << 29,
+-	CAMERA_RESERVED                 = 1ULL << 30,
+-	SECURE_CAMERA_RESERVED          = 1ULL << 31,
+-	ROIINFO                         = 1ULL << 52,
+-	AFBC_PADDING                    = 1ULL << 53,
+-	FORCE_BACKBUFFER                = 1ULL << 54,
+-	FRONTBUFFER                     = 1ULL << 55,
+-	SBWC_REQUEST_10BIT              = 1ULL << 56,
+-	HFR_MODE                        = 1ULL << 57,
+-	NOZEROED                        = 1ULL << 58,
+-	PRIVATE_NONSECURE               = 1ULL << 59,
+-	VIDEO_PRIVATE_DATA              = 1ULL << 60,
+-	VIDEO_EXT                       = 1ULL << 61,
+-	DAYDREAM_SINGLE_BUFFER_MODE     = 1ULL << 62,
+-	YUV_RANGE_FULL                  = 1ULL << 63,
+-};
+-
+-
+-/* A wrapper class to gralloc private handle */
+-class ExynosGraphicBufferMeta {
+-private:
+-	ExynosGraphicBufferMeta() {};
+-
+-public:
+-	enum
+-	{
+-		PRIV_FLAGS_USES_2PRIVATE_DATA = 1U << 4,
+-		PRIV_FLAGS_USES_3PRIVATE_DATA = 1U << 5,
+-	};
+-
+-	int fd  = -1;
+-	int fd1 = -1;
+-	int fd2 = -1;
+-
+-	int size  = 0;
+-	int size1 = 0;
+-	int size2 = 0;
+-
+-	union
+-	{
+-		uint32_t format;
+-		uint64_t internal_format = 0llu;
+-	};
+-	int frameworkFormat = 0;
+-
+-	int width  = 0;
+-	int height = 0;
+-	uint32_t stride  = 0;
+-	uint32_t vstride = 0;
+-
+-	uint64_t producer_usage = 0llu;
+-	uint64_t consumer_usage = 0llu;
+-
+-	int flags = 0;
+-
+-	ExynosGraphicBufferMeta(const buffer_handle_t handle);
+-
+-	void init(const buffer_handle_t handle);
+-
+-	static int get_fd(buffer_handle_t, int num);
+-	static int get_size(buffer_handle_t, int num);
+-	static uint32_t get_format(buffer_handle_t);
+-	static uint64_t get_internal_format(buffer_handle_t);
+-	static uint64_t get_frameworkFormat(buffer_handle_t);
+-	static int get_width(buffer_handle_t);
+-	static int get_height(buffer_handle_t);
+-	static uint32_t get_stride(buffer_handle_t);
+-	static uint32_t get_vstride(buffer_handle_t);
+-	static uint64_t get_producer_usage(buffer_handle_t);
+-	static uint64_t get_consumer_usage(buffer_handle_t);
+-	static uint64_t get_flags(buffer_handle_t);
+-
+-	static uint64_t get_usage(buffer_handle_t);
+-	static int is_afbc(buffer_handle_t);
+-	static void* get_video_metadata(buffer_handle_t);
+-
+-	/* get_video_metadata_roiinfo is only supported with gralloc4
+-	 * When gralloc3 is used, will always return nullptr
+-	 */
+-	static void* get_video_metadata_roiinfo(buffer_handle_t);
+-	static int get_video_metadata_fd(buffer_handle_t);
+-	static int get_dataspace(buffer_handle_t);
+-};
+-
+-
+ /* Mapper extension class to allow locking with 64-bit usages */
+-class ExynosGraphicBufferMapper : public android::GraphicBufferMapper
+-{
+-public:
+-	static inline ExynosGraphicBufferMapper& get()
+-	{
+-		return static_cast<ExynosGraphicBufferMapper&>(getInstance());
+-	}
++class ExynosGraphicBufferMapper : public android::GraphicBufferMapper {
++  public:
++    static inline ExynosGraphicBufferMapper &get() {
++        return static_cast<ExynosGraphicBufferMapper &>(getInstance());
++    }
+ 
+-	android::status_t lock64(buffer_handle_t handle, uint64_t usage, const android::Rect& bounds,
+-		void** vaddr, int32_t* outBytesPerPixel = nullptr,
+-		int32_t* outBytesPerStride = nullptr);
++    android::status_t lock64(buffer_handle_t handle, uint64_t usage, const android::Rect &bounds, void **vaddr,
++                             int32_t *outBytesPerPixel = nullptr, int32_t *outBytesPerStride = nullptr);
+ 
+-	android::status_t lockYCbCr64(buffer_handle_t handle,
+-		uint64_t usage, const android::Rect& bounds, android_ycbcr *ycbcr);
++    android::status_t lockYCbCr64(buffer_handle_t handle, uint64_t usage, const android::Rect &bounds,
++                                  android_ycbcr *ycbcr);
+ };
+ 
+ typedef class android::GraphicBufferAllocator ExynosGraphicBufferAllocator;
+ 
+-
+ /* libion helper for use by OMX only */
+ namespace ion {
+ 
+@@ -154,8 +63,7 @@ int get_ion_fd();
+ 
+ } /* namespace ion */
+ 
+-
+ } /* namespace graphics */
+ } /* namespace vendor */
+ 
+-#endif /* GRALLOC_PRIV_INTERFACE_H_ */
++#endif /* EXYNOS_GRAPHIC_BUFFER_H_ */
+diff --git a/libexynosgraphicbuffer/include/ExynosGraphicBufferCore.h b/libexynosgraphicbuffer/include/ExynosGraphicBufferCore.h
+new file mode 100644
+index 0000000..cb693f7
+--- /dev/null
++++ b/libexynosgraphicbuffer/include/ExynosGraphicBufferCore.h
+@@ -0,0 +1,154 @@
++/*
++ * Copyright (C) 2020 Samsung Electronics Co. Ltd.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef EXYNOS_GRAPHIC_BUFFER_CORE_H_
++#define EXYNOS_GRAPHIC_BUFFER_CORE_H_
++
++#include <cstdint>
++#include <cutils/native_handle.h>
++#include <system/graphics.h>
++
++namespace vendor {
++namespace graphics {
++
++/* S.LSI specific usages */
++enum ExynosGraphicBufferUsage {
++    GDC_MODE = 1ULL << 28,
++    NO_AFBC = 1ULL << 29,
++    CAMERA_RESERVED = 1ULL << 30,
++    SECURE_CAMERA_RESERVED = 1ULL << 31,
++    DOWNSCALE = 1ULL << 51,
++    ROIINFO = 1ULL << 52,
++    AFBC_PADDING = 1ULL << 53,
++    FORCE_BACKBUFFER = 1ULL << 54,
++    FRONTBUFFER = 1ULL << 55,
++    SBWC_REQUEST_10BIT = 1ULL << 56,
++    HFR_MODE = 1ULL << 57,
++    NOZEROED = 1ULL << 58,
++    PRIVATE_NONSECURE = 1ULL << 59,
++    VIDEO_PRIVATE_DATA = 1ULL << 60,
++    VIDEO_EXT = 1ULL << 61,
++    DAYDREAM_SINGLE_BUFFER_MODE = 1ULL << 62,
++    YUV_RANGE_FULL = 1ULL << 63,
++};
++
++/* A wrapper class to gralloc private handle */
++class ExynosGraphicBufferMeta {
++  public:
++    enum {
++        PRIV_FLAGS_USES_2PRIVATE_DATA = 1U << 4,
++        PRIV_FLAGS_USES_3PRIVATE_DATA = 1U << 5,
++    };
++
++    typedef struct pad_align {
++        struct {
++            short w;
++            short h;
++        } pad;
++
++        struct {
++            short w;
++            short h;
++        } align;
++
++        pad_align() {
++            pad.w = 0;
++            pad.h = 0;
++            align.w = 0;
++            align.h = 0;
++        }
++    } pad_align_t;
++
++    int fd = -1;
++    int fd1 = -1;
++    int fd2 = -1;
++
++    int size = 0;
++    int size1 = 0;
++    int size2 = 0;
++
++    union {
++        uint32_t format;
++        uint64_t internal_format = 0llu;
++    };
++    int frameworkFormat = 0;
++
++    int width = 0;
++    int height = 0;
++    uint32_t stride = 0;
++    uint32_t vstride = 0;
++
++    uint64_t producer_usage = 0llu;
++    uint64_t consumer_usage = 0llu;
++
++    int flags = 0;
++
++    ExynosGraphicBufferMeta(){};
++    ExynosGraphicBufferMeta(const buffer_handle_t handle);
++
++    void init(const buffer_handle_t handle);
++    void dump(const char *str);
++
++    static int get_fd(buffer_handle_t, int num);
++    static int get_num_image_fds(buffer_handle_t);
++    static int get_size(buffer_handle_t, int num);
++    static uint32_t get_format(buffer_handle_t);
++    static uint64_t get_internal_format(buffer_handle_t);
++    static uint64_t get_frameworkFormat(buffer_handle_t);
++    static int get_width(buffer_handle_t);
++    static int get_height(buffer_handle_t);
++    static uint32_t get_stride(buffer_handle_t);
++    static uint32_t get_vstride(buffer_handle_t);
++    static uint32_t get_cstride(buffer_handle_t);
++    static uint64_t get_producer_usage(buffer_handle_t);
++    static uint64_t get_consumer_usage(buffer_handle_t);
++    static uint64_t get_flags(buffer_handle_t);
++
++    static uint64_t get_buffer_id(buffer_handle_t);
++    static uint64_t get_usage(buffer_handle_t);
++    static int is_afbc(buffer_handle_t);
++    static bool is_sajc(buffer_handle_t);
++    static void *get_video_metadata(buffer_handle_t);
++    static void dump_hnd(buffer_handle_t, const char *str);
++
++    /* get_video_metadata_roiinfo is only supported with gralloc4
++     * When gralloc3 is used, will always return nullptr
++     */
++    static void *get_video_metadata_roiinfo(buffer_handle_t);
++    static int get_pad_align(buffer_handle_t, pad_align_t *pad_align);
++    static int get_video_metadata_fd(buffer_handle_t);
++    static int get_dataspace(buffer_handle_t);
++    static int set_dataspace(buffer_handle_t hnd, android_dataspace_t dataspace);
++    static uint64_t get_metadata_size(buffer_handle_t);
++    static int64_t get_plane_offset(buffer_handle_t, int plane_num);
++
++    /* SAJC interface */
++    static int32_t get_sajc_independent_block_size(buffer_handle_t);
++    static int32_t get_sajc_key_offset(buffer_handle_t);
++
++    /* Sub-Allocation interface */
++    static int32_t get_sub_format(buffer_handle_t);
++    static int32_t get_sub_stride(buffer_handle_t);
++    static int32_t get_sub_vstride(buffer_handle_t);
++    static int64_t get_sub_plane_offset(buffer_handle_t, int);
++    static bool get_sub_valid(buffer_handle_t);
++    static int set_sub_valid(buffer_handle_t, bool);
++};
++
++} /* namespace graphics */
++} /* namespace vendor */
++
++#endif /* EXYNOS_GRAPHIC_BUFFER_CORE_H_ */
+diff --git a/libexynosgraphicbuffer/include/ExynosGraphicBufferMali.h b/libexynosgraphicbuffer/include/ExynosGraphicBufferMali.h
+new file mode 100644
+index 0000000..299a6ff
+--- /dev/null
++++ b/libexynosgraphicbuffer/include/ExynosGraphicBufferMali.h
+@@ -0,0 +1,53 @@
++/*
++ * Copyright (C) 2020 Samsung Electronics Co. Ltd.
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef EXYNOS_GRAPHIC_BUFFER_MALI_H_
++#define EXYNOS_GRAPHIC_BUFFER_MALI_H_
++
++#include "ExynosGraphicBufferCore.h"
++#include <vector>
++
++namespace vendor {
++namespace graphics {
++
++class ExynosGraphicBufferMali : public ExynosGraphicBufferMeta {
++  public:
++    struct Rect {
++        int32_t left;
++        int32_t top;
++        int32_t right;
++        int32_t bottom;
++    };
++
++    static int get_num_planes(buffer_handle_t);
++    static uint32_t get_offsetInBytes(buffer_handle_t, int plane_num);
++    static uint32_t get_strideInBytes(buffer_handle_t, int plane_num);
++    static uint32_t get_widthInSamples(buffer_handle_t, int plane_num);
++    static uint32_t get_heightInSamples(buffer_handle_t, int plane_num);
++    static uint32_t get_pixel_format_fourcc(buffer_handle_t);
++    static uint64_t get_pixel_format_modifier(buffer_handle_t);
++    static std::vector<Rect> get_crop_rects(buffer_handle_t);
++    static uint64_t get_total_alloc_size(buffer_handle_t);
++    static uint32_t get_layer_count(buffer_handle_t);
++    static int get_plane_fd(buffer_handle_t, int plane_num);
++    static bool check_plane_is_on_new_fd(buffer_handle_t, int plane_num);
++    static bool check_usage_afbc_padding(buffer_handle_t, uint64_t usage);
++};
++
++} /* namespace graphics */
++} /* namespace vendor */
++
++#endif /* EXYNOS_GRAPHIC_BUFFER_MALI_H_ */
+diff --git a/libexynosgraphicbuffer/include/ExynosGraphicBufferUtils.h b/libexynosgraphicbuffer/include/ExynosGraphicBufferUtils.h
+new file mode 100644
+index 0000000..c966f84
+--- /dev/null
++++ b/libexynosgraphicbuffer/include/ExynosGraphicBufferUtils.h
+@@ -0,0 +1,36 @@
++#include "exynos_format.h"
++#include <system/graphics.h>
++
++static bool is_semi_planar(uint32_t format) {
++    switch (format) {
++        // HAL FORMAT
++        case HAL_PIXEL_FORMAT_YCBCR_422_SP:
++        case HAL_PIXEL_FORMAT_YCRCB_420_SP:
++        case HAL_PIXEL_FORMAT_YCBCR_P010:
++        // EXYNOS FORMAT
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_422_SP:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_P010_M:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCrCb_420_SP_M_10B_SBWC:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L50:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_SBWC_L75:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC_L50:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_SBWC_L75:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L40:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L60:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SP_M_10B_SBWC_L80:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L40:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L60:
++        case HAL_PIXEL_FORMAT_EXYNOS_YCbCr_420_SPN_10B_SBWC_L80:
++            return true;
++    }
++    return false;
++}

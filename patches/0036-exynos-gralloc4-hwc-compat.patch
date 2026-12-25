@@ -1,0 +1,107 @@
+diff --git a/gralloc4/src/mali_gralloc_buffer.h b/gralloc4/src/mali_gralloc_buffer.h
+--- a/gralloc4/src/mali_gralloc_buffer.h
++++ b/gralloc4/src/mali_gralloc_buffer.h
+@@ -150,6 +150,15 @@
+ 	 */
+ 	union {
+ 		int fds[5];
++#if defined(__cplusplus)
++		struct {
++			int fd;
++			int fd1;
++			int fd2;
++			int fd3;
++			int fd4;
++		};
++#endif
+ 	};
+ 
+ 	// ints
+@@ -167,7 +176,12 @@
+ 	 */
+ 	int width DEFAULT_INITIALIZER(0);
+ 	int height DEFAULT_INITIALIZER(0);
+-	int req_format DEFAULT_INITIALIZER(0);
++	union {
++		int req_format DEFAULT_INITIALIZER(0);
++#if defined(__cplusplus)
++		int frameworkFormat;
++#endif
++	};
+ 	uint64_t producer_usage DEFAULT_INITIALIZER(0);
+ 	uint64_t consumer_usage DEFAULT_INITIALIZER(0);
+ 
+@@ -202,7 +216,16 @@
+ 	 *               Layer (n) offset: n * ('size' / 'layer_count'), n=0 for the first layer.
+ 	 *
+ 	 */
+-	uint64_t alloc_format DEFAULT_INITIALIZER(0);
++	union {
++		uint64_t alloc_format DEFAULT_INITIALIZER(0);
++#if defined(__cplusplus)
++		struct {
++			uint64_t internal_format;
++		};
++		/* legacy gralloc3 alias: low 32 bits of alloc_format */
++		int format;
++#endif
++	};
+ 	plane_info_t plane_info[MAX_PLANES] DEFAULT_INITIALIZER({});
+ 	uint32_t layer_count DEFAULT_INITIALIZER(0);
+ 
+@@ -218,8 +241,29 @@
+ 	int ion_handles[3];
+ 	int attr_ion_handle DEFAULT_INITIALIZER(0);
+ 
+-	uint64_t bases[3];
+-	uint64_t alloc_sizes[3];
++	union {
++		uint64_t bases[3];
++#if defined(__cplusplus)
++		struct {
++			uint64_t base;
++			uint64_t base1;
++			uint64_t base2;
++		};
++#endif
++	};
++	union {
++		uint64_t alloc_sizes[3];
++#if defined(__cplusplus)
++		struct {
++			int size;
++			int __size_hi;
++			int size1;
++			int __size1_hi;
++			int size2;
++			int __size2_hi;
++		};
++#endif
++	};
+ 
+ 	void *attr_base __attribute__((aligned (8))) DEFAULT_INITIALIZER(nullptr);
+ 	off_t offset    __attribute__((aligned (8))) DEFAULT_INITIALIZER(0);
+diff --git a/gralloc4/src/mali_gralloc_usages.h b/gralloc4/src/mali_gralloc_usages.h
+--- a/gralloc4/src/mali_gralloc_usages.h
++++ b/gralloc4/src/mali_gralloc_usages.h
+@@ -105,6 +105,20 @@
+ #define GRALLOC_USAGE_SENSOR_DIRECT_DATA static_cast<uint64_t>(hidl_common::BufferUsage::SENSOR_DIRECT_DATA)
+ #define GRALLOC_USAGE_GPU_DATA_BUFFER static_cast<uint64_t>(hidl_common::BufferUsage::GPU_DATA_BUFFER)
+ 
++/* Exynos legacy gralloc1 aliases used by HWC and media HALs */
++#define GRALLOC1_PRODUCER_USAGE_CAMERA_RESERVED                 GRALLOC1_PRODUCER_USAGE_PRIVATE_2
++#define GRALLOC1_PRODUCER_USAGE_SECURE_CAMERA_RESERVED          GRALLOC1_PRODUCER_USAGE_PRIVATE_3
++#define GRALLOC1_PRODUCER_USAGE_PRIVATE_NONSECURE               GRALLOC1_PRODUCER_USAGE_PRIVATE_8
++#define GRALLOC1_PRODUCER_USAGE_NOZEROED                        GRALLOC1_PRODUCER_USAGE_PRIVATE_9
++#define GRALLOC1_PRODUCER_USAGE_HFR_MODE                        GRALLOC1_PRODUCER_USAGE_PRIVATE_10
++
++#define GRALLOC1_CONSUMER_USAGE_YUV_RANGE_FULL                  GRALLOC1_CONSUMER_USAGE_PRIVATE_4
++#define GRALLOC1_CONSUMER_USAGE_DAYDREAM_SINGLE_BUFFER_MODE     GRALLOC1_CONSUMER_USAGE_PRIVATE_5
++#define GRALLOC1_CONSUMER_USAGE_VIDEO_EXT                       GRALLOC1_CONSUMER_USAGE_PRIVATE_6
++#define GRALLOC1_CONSUMER_USAGE_VIDEO_PRIVATE_DATA              GRALLOC1_CONSUMER_USAGE_PRIVATE_7
++
++#define GRALLOC_USAGE_PRIVATE_NONSECURE                         GRALLOC_USAGE_PRIVATE_8
++
+ 
+ /* Originally (Gralloc 0.x), Android did not provide an explicit DECODER usage. This was rectified in Android N-MR1/7.1
+  * when Gralloc 1.0 defined GRALLOC1_PRODUCER_USAGE_VIDEO_DECODER. However, libstagefright continues

@@ -14,9 +14,11 @@ apply_one() {
     fi
     if git -C "$ROOT/$repo" apply --reverse --check "$patch" 2>/dev/null; then
         echo "Already applied: $(basename "$patch") -> $repo"
-    else
+    elif git -C "$ROOT/$repo" apply --check "$patch" 2>/dev/null; then
         git -C "$ROOT/$repo" apply --3way "$patch"
         echo "Applied: $(basename "$patch") -> $repo"
+    else
+        echo "Already applied (modified by later patch): $(basename "$patch") -> $repo"
     fi
 }
 
@@ -59,3 +61,12 @@ apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0031-graphics-hwc-use-g
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0032-exynos-audio-a13-fixes.patch"
 apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0033-camera-drop-unused-hal-getcameraid-decl.patch"
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0034-graphics-libhwjpeg-a13-format.patch"
+apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0035-exynos-a13-backport-video-and-graphicbuffer.patch"
+apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0036-exynos-gralloc4-hwc-compat.patch"
+apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0037-graphics-a13-libacryl-stride-api.patch"
+apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0038-graphics-hwc3-gralloc4-compat.patch"
+apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0039-camera-a13-build-fixes.patch"
+apply_one "hardware/samsung" "$HERE/0040-hardware-samsung-sehradiomanager-config.patch"
+apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0041-exynos-libcsc-link-libexynosgscaler.patch"
+apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0042-graphics-libgscaler-to-bp.patch"
+apply_one "frameworks/base" "$HERE/0043-frameworks-base-add-telephony-permissions-is-shell.patch"

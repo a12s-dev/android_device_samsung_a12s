@@ -1,0 +1,207 @@
+diff --git a/base/libhwc2.1/Android.mk b/base/libhwc2.1/Android.mk
+--- a/base/libhwc2.1/Android.mk
++++ b/base/libhwc2.1/Android.mk
+@@ -38,6 +38,7 @@
+ LOCAL_PROPRIETARY_MODULE := true
+ 
+ LOCAL_C_INCLUDES += \
++	$(TOP)/hardware/samsung_slsi-linaro/exynos/gralloc4/src \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/include \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libdevice \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libmaindisplay \
+@@ -101,6 +102,7 @@
+ LOCAL_PROPRIETARY_MODULE := true
+ 
+ LOCAL_C_INCLUDES += \
++	$(TOP)/hardware/samsung_slsi-linaro/exynos/gralloc4/src \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libdevice \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libmaindisplay \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libexternaldisplay \
+@@ -156,6 +158,7 @@
+ LOCAL_STATIC_LIBRARIES += libVendorVideoApi
+ 
+ LOCAL_C_INCLUDES += \
++	$(TOP)/hardware/samsung_slsi-linaro/exynos/gralloc4/src \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libdevice \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libmaindisplay \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1/libexternaldisplay \
+diff --git a/base/hwc3/Android.mk b/base/hwc3/Android.mk
+--- a/base/hwc3/Android.mk
++++ b/base/hwc3/Android.mk
+@@ -56,6 +56,7 @@
+ 	libgralloc_headers
+ 
+ LOCAL_C_INCLUDES := \
++	$(TOP)/hardware/samsung_slsi-linaro/exynos/gralloc4/src \
+ 	$(TOP)/hardware/samsung_slsi-linaro/exynos/include \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/include \
+ 	$(TOP)/hardware/samsung_slsi-linaro/graphics/base/libhwc2.1 \
+diff --git a/base/libhwc2.1/libdevice/ExynosDisplay.cpp b/base/libhwc2.1/libdevice/ExynosDisplay.cpp
+--- a/base/libhwc2.1/libdevice/ExynosDisplay.cpp
++++ b/base/libhwc2.1/libdevice/ExynosDisplay.cpp
+@@ -1531,7 +1531,7 @@
+         config.src.f_h = pixel_align(mYres, G2D_JUSTIFIED_DST_ALIGN);
+     } else {
+         config.src.f_w = handle->stride;
+-        config.src.f_h = handle->vstride;
++        config.src.f_h = handle->plane_info[0].alloc_height;
+     }
+     config.compression = compositionInfo.mCompressed;
+     if (compositionInfo.mCompressed) {
+@@ -5020,7 +5020,7 @@
+             }
+         }
+ 
+-        if (getBufLength(hnd, 4, bufLength, hnd->format, hnd->stride, hnd->vstride) != NO_ERROR) {
++        if (getBufLength(hnd, 4, bufLength, hnd->format, hnd->stride, hnd->plane_info[0].alloc_height) != NO_ERROR) {
+             ALOGE("debug_dump_source %s:: invalid bufferLength(%zu, %zu, %zu), format(0x%8x)", __func__,
+                     bufLength[0], bufLength[1], bufLength[2], hnd->format);
+             return;
+diff --git a/base/libhwc2.1/libdevice/ExynosLayer.cpp b/base/libhwc2.1/libdevice/ExynosLayer.cpp
+--- a/base/libhwc2.1/libdevice/ExynosLayer.cpp
++++ b/base/libhwc2.1/libdevice/ExynosLayer.cpp
+@@ -758,10 +758,10 @@
+             (mPreprocessedInfo.interlacedType == V4L2_FIELD_INTERLACED_BT))
+         {
+             src_img->fullWidth = (handle->stride * 2);
+-            src_img->fullHeight = pixel_align_down((handle->vstride / 2), 2);
++            src_img->fullHeight = pixel_align_down((handle->plane_info[0].alloc_height / 2), 2);
+         } else {
+             src_img->fullWidth = handle->stride;
+-            src_img->fullHeight = handle->vstride;
++            src_img->fullHeight = handle->plane_info[0].alloc_height;
+         }
+         if (!mPreprocessedInfo.mUsePrivateFormat)
+             src_img->format = handle->format;
+diff --git a/base/libhwc2.1/libhwchelper/ExynosHWCHelper.cpp b/base/libhwc2.1/libhwchelper/ExynosHWCHelper.cpp
+--- a/base/libhwc2.1/libhwchelper/ExynosHWCHelper.cpp
++++ b/base/libhwc2.1/libhwchelper/ExynosHWCHelper.cpp
+@@ -412,7 +412,7 @@
+     if (h == NULL)
+         return;
+     HDEBUGLOGD(type, "\t\tformat = %d, width = %u, height = %u, stride = %u, vstride = %u",
+-            h->format, h->width, h->height, h->stride, h->vstride);
++            h->format, h->width, h->height, h->stride, h->plane_info[0].alloc_height);
+ }
+ 
+ void dumpExynosImage(uint32_t type, exynos_image &img)
+@@ -436,7 +436,7 @@
+     result.appendFormat("\tdataSpace(%d), blending(%d), transform(0x%2x), compressed(%d)\n",
+             img.dataSpace, img.blending, img.transform, img.compressed);
+     if (img.bufferHandle != NULL) {
+-        result.appendFormat("\tbuffer's stride: %d, %d\n", img.bufferHandle->stride, img.bufferHandle->vstride);
++        result.appendFormat("\tbuffer's stride: %d, %d\n", img.bufferHandle->stride, img.bufferHandle->plane_info[0].alloc_height);
+     }
+ }
+ 
+diff --git a/base/libhwc2.1/libresource/ExynosMPP.cpp b/base/libhwc2.1/libresource/ExynosMPP.cpp
+--- a/base/libhwc2.1/libresource/ExynosMPP.cpp
++++ b/base/libhwc2.1/libresource/ExynosMPP.cpp
+@@ -1064,7 +1064,7 @@
+ 
+     bool realloc = (mPrevAssignedDisplayType != assignedDisplay) ||
+         (formatToBpp(dst_handle->format) < formatToBpp(dst.format)) ||
+-        ((dst_handle->stride * dst_handle->vstride) < (int)(dst.fullWidth * dst.fullHeight)) ||
++        ((dst_handle->stride * dst_handle->plane_info[0].alloc_height) < (int)(dst.fullWidth * dst.fullHeight)) ||
+         (mDstImgs[index].bufferType != getBufferType(dst.usageFlags));
+ 
+     MPP_LOGD(eDebugMPP|eDebugBuf, "realloc: %d--------", realloc);
+@@ -1307,7 +1307,7 @@
+     bufFds[1] = dstHandle->fd1;
+     bufFds[2] = dstHandle->fd2;
+     if (getBufLength(dstHandle, MAX_HW2D_PLANES, bufLength, dstImgInfo->format,
+-                dstHandle->stride, dstHandle->vstride) != NO_ERROR) {
++                dstHandle->stride, dstHandle->plane_info[0].alloc_height) != NO_ERROR) {
+         MPP_LOGE("%s:: invalid bufferLength(%zu, %zu, %zu), format(0x%8x)", __func__,
+                 bufLength[0], bufLength[1], bufLength[2], dstImgInfo->format);
+         return -EINVAL;
+@@ -1371,7 +1371,7 @@
+ 
+     MPP_LOGD(eDebugMPP|eDebugFence, "destination configuration:");
+     MPP_LOGD(eDebugMPP, "\tImageDimension[%d, %d], ImageType[0x%8x, %d], target luminance[%d, %d]",
+-            dstHandle->stride, dstHandle->vstride,
++            dstHandle->stride, dstHandle->plane_info[0].alloc_height,
+             dstImgInfo->format, dataspace, minLuminance, maxLuminance);
+     MPP_LOGD(eDebugMPP|eDebugFence, "\tImageBuffer handle: %p, fds[%d, %d, %d], bufLength[%zu, %zu, %zu], bufferNum: %d, releaseFence: %d, attribute: %d",
+             dstHandle, bufFds[0], bufFds[1], bufFds[2], bufLength[0], bufLength[1], bufLength[2],
+@@ -1484,7 +1484,7 @@
+                     mAssignedDisplay->mXres, mAssignedDisplay->mYres);
+             private_handle_t *dstHandle = mDstImgs[mCurrentDstBuf].bufferHandle;
+             if (getBufLength(dstHandle, MAX_HW2D_PLANES, bufLength, mDstImgs[mCurrentDstBuf].format,
+-                        dstHandle->stride, dstHandle->vstride) == NO_ERROR) {
++                        dstHandle->stride, dstHandle->plane_info[0].alloc_height) == NO_ERROR) {
+                 MPP_LOGE("dst[%d] bufferLength(%zu, %zu, %zu), format(0x%8x)",
+                         mCurrentDstBuf,
+                         bufLength[0], bufLength[1], bufLength[2],
+@@ -1585,7 +1585,7 @@
+                 ALOGE("%s:: fence sync_wait error to dump image", __func__);
+             } else {
+                 private_handle_t *dstHandle = mDstImgs[mCurrentDstBuf].bufferHandle;
+-                ALOGI("dump image fw: %d, fh:%d, size: %d", dstHandle->stride, dstHandle->vstride, dstHandle->size);
++                ALOGI("dump image fw: %d, fh:%d, size: %d", dstHandle->stride, dstHandle->plane_info[0].alloc_height, dstHandle->size);
+                 FILE *fp;
+                 fp = fopen(MPP_DUMP_PATH,"ab");
+ 
+@@ -1762,7 +1762,7 @@
+     } else {
+         img->bufferHandle = mDstImgs[mCurrentDstBuf].bufferHandle;
+         img->fullWidth = mDstImgs[mCurrentDstBuf].bufferHandle->stride;
+-        img->fullHeight = mDstImgs[mCurrentDstBuf].bufferHandle->vstride;
++        img->fullHeight = mDstImgs[mCurrentDstBuf].bufferHandle->plane_info[0].alloc_height;
+         if (mMaxSrcLayerNum > 1) {
+             if (mAssignedSources.size() == 1) {
+                 img->x = mAssignedSources[0]->mDstImg.x;
+diff --git a/exynos850/libhwc2.1/ExynosResourceRestriction.h b/exynos850/libhwc2.1/ExynosResourceRestriction.h
+--- a/exynos850/libhwc2.1/ExynosResourceRestriction.h
++++ b/exynos850/libhwc2.1/ExynosResourceRestriction.h
+@@ -29,41 +29,41 @@
+ static feature_support_t feature_table[] =
+ {
+     {MPP_DPP_G,
+-        MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM | MPP_ATTR_CUSTOM_ROT
++        MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM
+     },
+ 
+     {MPP_DPP_GF,
+-        MPP_ATTR_AFBC | MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM | MPP_ATTR_CUSTOM_ROT
++        MPP_ATTR_AFBC | MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM
+     },
+ 
+     {MPP_DPP_VG,
+-        MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM | MPP_ATTR_CUSTOM_ROT
++        MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM
+     },
+ 
+     {MPP_DPP_VGS,
+-        MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_SCALE | MPP_ATTR_DIM | MPP_ATTR_CUSTOM_ROT
++        MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_SCALE | MPP_ATTR_DIM
+     },
+ 
+     {MPP_DPP_VGF,
+-        MPP_ATTR_AFBC | MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM | MPP_ATTR_CUSTOM_ROT
++        MPP_ATTR_AFBC | MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_DIM
+     },
+ 
+     {MPP_DPP_VGFS,
+-        MPP_ATTR_AFBC | MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_SCALE | MPP_ATTR_DIM | MPP_ATTR_CUSTOM_ROT
++        MPP_ATTR_AFBC | MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_SCALE | MPP_ATTR_DIM
+     },
+ 
+     {MPP_DPP_VGRFS,
+         MPP_ATTR_AFBC | MPP_ATTR_BLOCK_MODE | MPP_ATTR_WINDOW_UPDATE | MPP_ATTR_SCALE |
+-        MPP_ATTR_FLIP_H | MPP_ATTR_FLIP_V | MPP_ATTR_ROT_90 | MPP_ATTR_ROT_180 | MPP_ATTR_ROT_270 | MPP_ATTR_CUSTOM_ROT |
++        MPP_ATTR_FLIP_H | MPP_ATTR_FLIP_V | MPP_ATTR_ROT_90 |
+         MPP_ATTR_DIM
+     },
+ 
+     {MPP_MSC,
+-        MPP_ATTR_FLIP_H | MPP_ATTR_FLIP_V | MPP_ATTR_ROT_90 | MPP_ATTR_ROT_180 | MPP_ATTR_ROT_270
++        MPP_ATTR_FLIP_H | MPP_ATTR_FLIP_V | MPP_ATTR_ROT_90
+     },
+ 
+     {MPP_G2D,
+-        MPP_ATTR_AFBC | MPP_ATTR_FLIP_H | MPP_ATTR_FLIP_V | MPP_ATTR_ROT_90 | MPP_ATTR_ROT_180 | MPP_ATTR_ROT_270 |
++        MPP_ATTR_AFBC | MPP_ATTR_FLIP_H | MPP_ATTR_FLIP_V | MPP_ATTR_ROT_90 |
+         MPP_ATTR_USE_CAPA | MPP_ATTR_DIM
+     }
+ };

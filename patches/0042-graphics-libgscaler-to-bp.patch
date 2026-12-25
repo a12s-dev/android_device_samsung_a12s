@@ -1,0 +1,86 @@
+diff --git a/base/libgscaler/Android.bp b/base/libgscaler/Android.bp
+new file mode 100644
+index 0000000..f02b279
+--- /dev/null
++++ b/base/libgscaler/Android.bp
+@@ -0,0 +1,32 @@
++cc_library_shared {
++    name: "libexynosgscaler",
++
++    shared_libs: [
++        "liblog",
++        "libutils",
++        "libcutils",
++        "libexynosscaler",
++        "libexynosutils",
++    ],
++
++    header_libs: [
++        "libcutils_headers",
++        "libsystem_headers",
++        "libhardware_headers",
++        "libexynos_headers",
++    ],
++
++    local_include_dirs: [ "include" ],
++    export_include_dirs: [ "include" ],
++    export_shared_lib_headers: [ "libexynosscaler" ],
++
++    srcs: [
++        "libgscaler_obj.cpp",
++        "libgscaler.cpp",
++        "exynos_subdev.c",
++    ],
++
++    cflags: [ "-Wno-unused-function" ],
++
++    proprietary: true,
++}
+diff --git a/base/libgscaler/Android.mk b/base/libgscaler/Android.mk
+deleted file mode 100644
+index b317913..0000000
+--- a/base/libgscaler/Android.mk
++++ /dev/null
+@@ -1,42 +0,0 @@
+-# Copyright (C) 2008 The Android Open Source Project
+-#
+-# Licensed under the Apache License, Version 2.0 (the "License");
+-# you may not use this file except in compliance with the License.
+-# You may obtain a copy of the License at
+-#
+-#      http://www.apache.org/licenses/LICENSE-2.0
+-#
+-# Unless required by applicable law or agreed to in writing, software
+-# distributed under the License is distributed on an "AS IS" BASIS,
+-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-# See the License for the specific language governing permissions and
+-# limitations under the License.
+-
+-LOCAL_PATH:= $(call my-dir)
+-include $(CLEAR_VARS)
+-
+-LOCAL_PRELINK_MODULE := false
+-LOCAL_SHARED_LIBRARIES := liblog libutils libcutils libexynosscaler libexynosutils
+-LOCAL_HEADER_LIBRARIES := libcutils_headers libsystem_headers libhardware_headers libexynos_headers
+-
+-LOCAL_EXPORT_C_INCLUDE_DIRS := $(LOCAL_PATH)/include
+-
+-LOCAL_EXPORT_SHARED_LIBRARY_HEADERS += libexynosscaler
+-
+-LOCAL_C_INCLUDES := $(LOCAL_PATH)/include
+-
+-LOCAL_SRC_FILES := \
+-	libgscaler_obj.cpp \
+-	libgscaler.cpp \
+-	exynos_subdev.c
+-
+-LOCAL_CFLAGS += -Wno-unused-function
+-
+-LOCAL_MODULE_TAGS := optional
+-LOCAL_MODULE := libexynosgscaler
+-
+-ifeq ($(BOARD_USES_VENDORIMAGE), true)
+-    LOCAL_PROPRIETARY_MODULE := true
+-endif
+-
+-include $(BUILD_SHARED_LIBRARY)

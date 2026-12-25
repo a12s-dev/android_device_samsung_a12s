@@ -1,0 +1,27 @@
+diff --git a/ril/sehradiomanager/sehradiomanager.cpp b/ril/sehradiomanager/sehradiomanager.cpp
+--- a/ril/sehradiomanager/sehradiomanager.cpp
++++ b/ril/sehradiomanager/sehradiomanager.cpp
+@@ -46,6 +46,14 @@
+ using AidlVendorConfig = aidl::vendor::samsung::hardware::radio::network::SehVendorConfiguration;
+ 
+ template <typename C>
++C MakeVendorConfiguration(const std::string& name, const std::string& value) {
++    C config;
++    config.name = name;
++    config.value = value;
++    return config;
++}
++
++template <typename C>
+ std::vector<C> LoadConfiguration(std::string data) {
+     std::vector<C> config;
+ 
+@@ -54,7 +62,7 @@
+ 
+         std::vector<std::string> parts = Split(line, "=");
+         if (parts.size() == 2) {
+-            config.push_back(C(parts[0], parts[1]));
++            config.push_back(MakeVendorConfiguration<C>(parts[0], parts[1]));
+             LOG(INFO) << line;
+         } else {
+             LOG(ERROR) << "Invalid data: " << line;

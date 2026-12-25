@@ -1,0 +1,11 @@
+diff --git a/libcsc/Android.bp b/libcsc/Android.bp
+--- a/libcsc/Android.bp
++++ b/libcsc/Android.bp
+@@ -14,6 +14,7 @@
+         "libutils",
+         "libcutils",
+         "libexynosscaler",
++        "libexynosgscaler",
+     ],
+ 
+     static_libs: [

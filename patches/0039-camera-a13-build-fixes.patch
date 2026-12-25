@@ -1,0 +1,67 @@
+diff --git a/N23/core/src/common_v2/ExynosCameraFrame.cpp b/N23/core/src/common_v2/ExynosCameraFrame.cpp
+--- a/N23/core/src/common_v2/ExynosCameraFrame.cpp
++++ b/N23/core/src/common_v2/ExynosCameraFrame.cpp
+@@ -1995,7 +1995,7 @@
+ 
+ ExynosCameraFrame::jpeg_pipe_info ExynosCameraFrame::getJpegPipeInfo(int pipeId)
+ {
+-    jpeg_pipe_info jpegPipeInfo = {0};
++    jpeg_pipe_info jpegPipeInfo = {};
+     int index = getJpegPipeIdIndex(pipeId);
+ 
+     if (index >= 0) {
+diff --git a/N23/core/src/9xxx/ExynosCamera.cpp b/N23/core/src/9xxx/ExynosCamera.cpp
+--- a/N23/core/src/9xxx/ExynosCamera.cpp
++++ b/N23/core/src/9xxx/ExynosCamera.cpp
+@@ -4538,8 +4538,8 @@
+             return ret;
+         }
+ 
+-        struct camera2_shot_ext src_ext = {0,};
+-        struct camera2_shot_ext dst_ext = {0,};
++        struct camera2_shot_ext src_ext = {};
++        struct camera2_shot_ext dst_ext = {};
+         struct camera2_shot_ext *buffer_ext = NULL;
+         bayerFrame->getMetaData(&src_ext);
+         frame->getMetaData(&dst_ext);
+diff --git a/N23/hal3/9xxx/ExynosCameraVendor.cpp b/N23/hal3/9xxx/ExynosCameraVendor.cpp
+--- a/N23/hal3/9xxx/ExynosCameraVendor.cpp
++++ b/N23/hal3/9xxx/ExynosCameraVendor.cpp
+@@ -9925,7 +9925,7 @@
+     status_t ret = NO_ERROR;
+     ExynosCameraBuffer buffer;
+     struct camera2_shot_ext *shot_ext = NULL;
+-    struct camera2_shot_ext resultShot = {0};
++    struct camera2_shot_ext resultShot = {};
+     uint32_t framecount = 0;
+     int capturePipeId = -1;
+     int sensorGyroPipeId = m_getSensorGyroPipeId();
+@@ -12544,7 +12544,7 @@
+     ExynosCameraFrameEntity *entity = NULL;
+     ExynosCameraBuffer buffer;
+     struct camera2_shot_ext *shot_ext = NULL;
+-    struct camera2_shot_ext resultShot = {0};
++    struct camera2_shot_ext resultShot = {};
+     uint32_t framecount = 0;
+     int streamId = HAL_STREAM_ID_VISION;
+     int dstPos = 0;
+@@ -19432,7 +19432,9 @@
+                 break;
+         }
+ 
++#ifdef USE_LCAM
+ SETUP_BUF:
++#endif
+ 
+         if (bufTag.pipeId[0] < 0) {
+             CLOGV("Invalid pipe ID %d", bufTag.pipeId[0]);
+@@ -19580,7 +19582,9 @@
+                 break;
+         }
+ 
++#ifdef USE_LCAM
+ SETUP_BUF:
++#endif
+ 
+         if (bufTag.pipeId[0] < 0) {
+             CLOGV("Invalid pipe ID %d", bufTag.pipeId[0]);

@@ -1,0 +1,183 @@
+diff --git a/base/libacryl/acrylic_layer.cpp b/base/libacryl/acrylic_layer.cpp
+index f5469c9..193e9e5 100644
+--- a/base/libacryl/acrylic_layer.cpp
++++ b/base/libacryl/acrylic_layer.cpp
+@@ -91,6 +91,25 @@ bool AcrylicCanvas::setImageDimension(int32_t width, int32_t height)
+     return true;
+ }
+ 
++bool AcrylicCanvas::setStride(uint32_t stride[MAX_HW2D_PLANES])
++{
++    bool modified = false;
++
++    for (int i = 0; i < MAX_HW2D_PLANES; i++) {
++        if (((getSettingFlags() & SETTING_STRIDE) != 0) &&
++            (mStride[i] == stride[i]))
++            continue;
++
++        mStride[i] = stride[i];
++        modified = true;
++    }
++
++    if (modified)
++        set(SETTING_STRIDE | SETTING_STRIDE_MODIFIED);
++
++    return true;
++}
++
+ bool AcrylicCanvas::setImageBuffer(int a, int r, int g, int b, uint32_t attr)
+ {
+     if (!getCompositor()) {
+@@ -302,7 +321,7 @@ void AcrylicCanvas::setFence(int fence)
+ AcrylicLayer::AcrylicLayer(Acrylic *compositor)
+     : AcrylicCanvas(compositor), mTransitData(nullptr), mLayerData(nullptr),
+       mLayerDataLen(0), mBlendingMode(HWC_BLENDING_NONE),
+-      mTransform(0), mZOrder(0), mMaxLuminance(100), mMinLuminance(0), mPlaneAlpha(255)
++      mTransform(0), mZOrder(0), mMaxLuminance(0), mMinLuminance(0), mPlaneAlpha(255)
+ {
+     // Default settings:
+     // - Bleding mode: SRC_OVER
+@@ -492,12 +511,8 @@ bool AcrylicLayer::setImageDimension(int32_t width, int32_t height)
+ 
+ void AcrylicLayer::setMasterDisplayLuminance(uint16_t min, uint16_t max)
+ {
+-    if (max < 100) {
+-        ALOGE("Too small max display luminance %u.", max);
+-    } else {
+-        mMaxLuminance = max;
+-        mMinLuminance = min;
+-    }
++    mMaxLuminance = max;
++    mMinLuminance = min;
+ }
+ 
+ void AcrylicLayer::importLayer(AcrylicLayer &other, bool inherit_transform)
+diff --git a/base/libacryl/include/hardware/exynos/acryl.h b/base/libacryl/include/hardware/exynos/acryl.h
+index 2d87887..4f7d7d0 100644
+--- a/base/libacryl/include/hardware/exynos/acryl.h
++++ b/base/libacryl/include/hardware/exynos/acryl.h
+@@ -20,6 +20,7 @@
+ #include <vector>
+ #include <cstdint>
+ #include <unistd.h>
++#include <tuple>
+ #include <system/graphics.h>
+ #include <hardware/hwcomposer.h>
+ 
+@@ -476,11 +477,15 @@ public:
+         SETTING_TYPE = 1,
+         SETTING_BUFFER = 2,
+         SETTING_DIMENSION = 4,
+-        SETTING_MASK = SETTING_TYPE | SETTING_BUFFER | SETTING_DIMENSION,
++        SETTING_STRIDE = 8,
++        SETTING_MASK_MANDATORY = SETTING_TYPE | SETTING_BUFFER | SETTING_DIMENSION,
++        SETTING_MASK = SETTING_TYPE | SETTING_BUFFER | SETTING_DIMENSION | SETTING_STRIDE,
+         SETTING_TYPE_MODIFIED = 16,
+         SETTING_BUFFER_MODIFIED = 32,
+         SETTING_DIMENSION_MODIFIED = 64,
+-        SETTIMG_MODIFIED_MASK = SETTING_TYPE_MODIFIED | SETTING_BUFFER_MODIFIED | SETTING_DIMENSION_MODIFIED,
++        SETTING_STRIDE_MODIFIED = 128,
++        SETTING_MODIFIED_MASK = SETTING_TYPE_MODIFIED | SETTING_BUFFER_MODIFIED |
++                                SETTING_DIMENSION_MODIFIED | SETTING_STRIDE_MODIFIED,
+     };
+ 
+     /*
+@@ -495,6 +500,21 @@ public:
+      * Find the dimension of the image configured to AcyrilicCanvas
+      */
+     hw2d_coord_t getImageDimension() { return mImageDimension; }
++    /*
++     * Configure the restriction about alignment of stride
++     * This restriction depends on characteristic of HW.
++     * But, the buffer will be shared between different HWs.
++     * And, every HW should read the buffer with same stride.
++     * So, if user gives this, then driver will calculate the stride like this.
++     *      stride = ALIGN(width, alignment);
++     * If there is no alignment given, then driver will calculate stride by policy of the format.
++     */
++    bool setStride(uint32_t stride[MAX_HW2D_PLANES]);
++
++    uint32_t getStride(unsigned int index)
++    {
++        return ((getSettingFlags() & SETTING_STRIDE) != 0) ? mStride[index] : 0;
++    }
+     /*
+      * Configure the image color format and color space
+      * You should configure the correct colorspace if you want to change the
+@@ -552,7 +572,7 @@ public:
+      */
+     bool isSettingOkay()
+     {
+-        return (mSettingFlags & SETTING_MASK) == (SETTING_TYPE | SETTING_BUFFER | SETTING_DIMENSION);
++        return (mSettingFlags & SETTING_MASK_MANDATORY) == SETTING_MASK_MANDATORY;
+     }
+ 
+     /*
+@@ -646,9 +666,7 @@ public:
+      */
+     void clearSettingModified()
+     {
+-        unset(SETTING_TYPE_MODIFIED |
+-              SETTING_BUFFER_MODIFIED |
+-              SETTING_DIMENSION_MODIFIED);
++        unset(SETTING_MODIFIED_MASK);
+     }
+     /*
+      * Obtain the flags that indicates the configuration status
+@@ -695,6 +713,7 @@ private:
+     uint32_t mAttributes;
+     uint32_t mSettingFlags;
+     uint32_t mSolidColor; // [32:0] ARGB order.
++    uint32_t mStride[MAX_HW2D_PLANES];
+     canvas_type_t mCanvasType;
+ };
+ 
+@@ -992,6 +1011,11 @@ public:
+     {
+         return mCanvas.setImageDimension(width, height);
+     }
++
++    bool setCanvasStride(uint32_t stride[MAX_HW2D_PLANES])
++    {
++        return mCanvas.setStride(stride);
++    }
+     /*
+      * Configure the image color format and the address space of the target image
+      */
+@@ -1170,6 +1194,11 @@ public:
+      */
+     AcrylicCanvas &getCanvas() { return mCanvas; }
+     unsigned int layerCount() { return static_cast<unsigned int>(mLayers.size()); }
++
++    virtual void setLibHdrCoefficient(int __unused *layermap, void __unused *hdrcoef) { };
++    virtual void clearLibHdrCoefficient() { };
++
++    const std::vector<std::tuple<uint32_t, uint32_t, uint32_t>> &getTablePPC() const { return mTablePPC; }
+ protected:
+     /*
+      * Called when an AcrylicLayer is destroyed. Unlike removeLayer(),
+@@ -1199,6 +1228,7 @@ protected:
+     uint16_t getMaxTargetDisplayLuminance() { return mMaxTargetLuminance; }
+     uint16_t getMinTargetDisplayLuminance() { return mMinTargetLuminance; }
+     void *getTargetDisplayInfo() { return mTargetDisplayInfo; }
++    void pushPPC(uint32_t halfmt, uint32_t ppc, uint32_t ppcRot) { mTablePPC.push_back({halfmt, ppc, ppcRot}); }
+ private:
+     std::vector<AcrylicLayer *> mLayers;
+     const HW2DCapability &mCapability;
+@@ -1213,6 +1243,7 @@ private:
+     uint16_t mMinTargetLuminance;
+     void *mTargetDisplayInfo;
+     AcrylicCanvas mCanvas;
++    std::vector<std::tuple<uint32_t, uint32_t, uint32_t>> mTablePPC;
+ };
+ 
+ struct AcrylicPerformanceRequestLayer {
+@@ -1224,6 +1255,8 @@ struct AcrylicPerformanceRequestLayer {
+     uint32_t        mAttribute;
+ };
+ 
++#define ACRYLIC_MAX_FRAMERATE	INT_MAX
++
+ struct AcrylicPerformanceRequestFrame {
+     int             mNumLayers;
+     int             mNumAllocLayers;
