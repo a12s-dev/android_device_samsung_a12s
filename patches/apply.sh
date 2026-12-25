@@ -75,3 +75,5 @@ apply_one "vendor/aosp" "$HERE/0044-vendor-aosp-bacon-build-default-goal.patch"
 apply_one "bootable/recovery" "$HERE/0045-recovery-disable-package-verification.patch"
 
 apply_one "build/soong" "$HERE/0046-build-soong-allow-lineage-health-boot-jar-package.patch"
+
+apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0047-graphics-exynos850-match-decon-win-config-data-abi.patch"
