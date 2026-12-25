@@ -33,6 +33,11 @@ TARGET_SUPPORTS_QUICK_TAP := false
 ## Disable SurfaceFlinger/window blur (Mali-G52 MP1)
 TARGET_ENABLE_BLUR := false
 
+# bring-up diagnostics: insecure adb at boot for live logcat
+PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
+    ro.adb.secure=0 \
+    persist.sys.usb.config=adb
+
 ## Inherit PixelOS common product config
 $(call inherit-product, vendor/aosp/config/common_full_phone.mk)
 
