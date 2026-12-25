@@ -43,3 +43,4 @@ apply_one "hardware/samsung" "$HERE/0008-hardware-samsung-disable-lineage-sdk-ap
 apply_one "vendor/gms" "$HERE/0009-vendor-gms-drop-missing-overlays.patch"
 apply_one "vendor/aosp" "$HERE/0010-vendor-aosp-drop-simple-settings-config.patch"
 apply_one "frameworks/base" "$HERE/0011-frameworks-base-backport-telephony-apis.patch"
+apply_one "hardware/samsung_slsi-linaro/config" "$HERE/0012-config-a15-enable-gralloc4.patch"
