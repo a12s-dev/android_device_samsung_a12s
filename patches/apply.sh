@@ -77,3 +77,5 @@ apply_one "bootable/recovery" "$HERE/0045-recovery-disable-package-verification.
 apply_one "build/soong" "$HERE/0046-build-soong-allow-lineage-health-boot-jar-package.patch"
 
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0047-graphics-exynos850-match-decon-win-config-data-abi.patch"
+
+apply_one "vendor/aosp" "$HERE/0048-vendor-aosp-disable-adb-auth-for-bringup.patch"

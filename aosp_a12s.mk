@@ -40,11 +40,6 @@ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += \
 ## Inherit PixelOS common product config
 $(call inherit-product, vendor/aosp/config/common_full_phone.mk)
 
-# bring-up diagnostics: override the userdebug default without duplicate props
-PRODUCT_SYSTEM_DEFAULT_PROPERTIES := \
-    $(filter-out ro.adb.secure=1,$(PRODUCT_SYSTEM_DEFAULT_PROPERTIES)) \
-    ro.adb.secure=0
-
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
 

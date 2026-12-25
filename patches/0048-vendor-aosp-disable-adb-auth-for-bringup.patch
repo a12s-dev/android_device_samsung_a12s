@@ -1,0 +1,16 @@
+diff --git a/config/common.mk b/config/common.mk
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -19,10 +19,10 @@ endif
+ 
+ ifeq ($(TARGET_BUILD_VARIANT),eng)
+ # Disable ADB authentication
+ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += ro.adb.secure=0
+ else
+-# Enable ADB authentication
+-PRODUCT_SYSTEM_DEFAULT_PROPERTIES += ro.adb.secure=1
++# bring-up diagnostics: disable ADB authentication on userdebug too
++PRODUCT_SYSTEM_DEFAULT_PROPERTIES += ro.adb.secure=0
+ 
+ # Disable extra StrictMode features on all non-engineering builds
+ PRODUCT_SYSTEM_DEFAULT_PROPERTIES += persist.sys.strictmode.disable=true
