@@ -1,9 +1,9 @@
 diff --git a/libcsc/Android.bp b/libcsc/Android.bp
 new file mode 100644
-index 0000000..5b72e5d
+index 0000000..a3a185d
 --- /dev/null
 +++ b/libcsc/Android.bp
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,39 @@
 +cc_library_shared {
 +    name: "libcsc",
 +
@@ -24,6 +24,10 @@ index 0000000..5b72e5d
 +
 +    static_libs: [
 +        "libswconverter",
++    ],
++
++    include_dirs: [
++        "hardware/samsung_slsi-linaro/graphics/base/libgscaler/include",
 +    ],
 +
 +    header_libs: [
