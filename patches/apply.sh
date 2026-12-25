@@ -70,3 +70,4 @@ apply_one "hardware/samsung" "$HERE/0040-hardware-samsung-sehradiomanager-config
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0041-exynos-libcsc-link-libexynosgscaler.patch"
 apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0042-graphics-libgscaler-to-bp.patch"
 apply_one "frameworks/base" "$HERE/0043-frameworks-base-add-telephony-permissions-is-shell.patch"
+apply_one "vendor/aosp" "$HERE/0044-vendor-aosp-bacon-build-default-goal.patch"
