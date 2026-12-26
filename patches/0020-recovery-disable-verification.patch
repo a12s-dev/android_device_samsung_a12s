@@ -1,0 +1,58 @@
+diff --git a/install/install.cpp b/install/install.cpp
+index 2e8b7655..5d641c7c 100644
+--- a/install/install.cpp
++++ b/install/install.cpp
+@@ -220,6 +220,9 @@ static bool CheckAbSpecificMetadata(const std::map<std::string, std::string>& me
+ 
+ bool CheckPackageMetadata(const std::map<std::string, std::string>& metadata, OtaType ota_type,
+                           RecoveryUI* ui, bool spl_downgrade_approved) {
++  // Package metadata verification is intentionally disabled for this build.
++  LOG(WARNING) << "Package metadata verification disabled";
++  return true;
+   auto package_ota_type = get_value(metadata, "ota-type");
+   auto expected_ota_type = OtaTypeToString(ota_type);
+   if (ota_type != OtaType::AB && ota_type != OtaType::BRICK) {
+@@ -773,25 +776,10 @@ InstallResult InstallPackage(Package* package, const std::string_view package_id
+ }
+ 
+ bool verify_package(Package* package, RecoveryUI* ui) {
+-  static constexpr const char* CERTIFICATE_ZIP_FILE = "/system/etc/security/otacerts.zip";
+-  std::vector<Certificate> loaded_keys = LoadKeysFromZipfile(CERTIFICATE_ZIP_FILE);
+-  if (loaded_keys.empty()) {
+-    LOG(ERROR) << "Failed to load keys";
+-    return false;
+-  }
+-  LOG(INFO) << loaded_keys.size() << " key(s) loaded from " << CERTIFICATE_ZIP_FILE;
+-
+-  // Verify package.
+-  ui->Print("Verifying update package...\n");
+-  auto t0 = std::chrono::system_clock::now();
+-  int err = verify_file(package, loaded_keys);
+-  std::chrono::duration<double> duration = std::chrono::system_clock::now() - t0;
+-  ui->Print("Update package verification took %.1f s (result %d).\n", duration.count(), err);
+-  if (err != VERIFY_SUCCESS) {
+-    LOG(ERROR) << "Signature verification failed";
+-    LOG(ERROR) << "error: " << kZipVerificationFailure;
+-    return false;
+-  }
++  // Package signature verification is intentionally disabled for this build.
++  (void)package;
++  LOG(WARNING) << "Package signature verification disabled";
++  ui->Print("Skipping update package verification...\n");
+   return true;
+ }
+ 
+diff --git a/install/spl_check.cpp b/install/spl_check.cpp
+index a4e56d43..233ec7f1 100644
+--- a/install/spl_check.cpp
++++ b/install/spl_check.cpp
+@@ -47,6 +47,9 @@ bool ViolatesSPLDowngrade(const build::tools::releasetools::OtaMetadata& metadat
+ }
+ 
+ bool ViolatesSPLDowngrade(ZipArchiveHandle zip, std::string_view current_spl) {
++  // SPL downgrade verification is intentionally disabled for this build.
++  LOG(WARNING) << "SPL downgrade verification disabled";
++  return false;
+   static constexpr auto&& OTA_OTA_METADATA = "META-INF/com/android/metadata.pb";
+   ZipEntry64 metadata_entry;
+   if (FindEntry(zip, OTA_OTA_METADATA, &metadata_entry) != 0) {

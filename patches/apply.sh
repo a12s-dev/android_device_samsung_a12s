@@ -47,3 +47,6 @@ apply_one "hardware/samsung_slsi-linaro/graphics" "$HERE/0017-graphics-qpr2-miss
 apply_one "hardware/samsung_slsi-linaro/codec2" "$HERE/0018-codec2-qpr2-missing-functional-header.patch"
 
 apply_one "hardware/samsung_slsi-linaro/exynos" "$HERE/0019-exynos-audio-extern-stream-table.patch"
+
+apply_one "bootable/recovery" "$HERE/0020-recovery-disable-verification.patch"
+apply_one "device/samsung/a12s-common" "$HERE/0021-a12s-common-recovery-zero-build-date.patch"

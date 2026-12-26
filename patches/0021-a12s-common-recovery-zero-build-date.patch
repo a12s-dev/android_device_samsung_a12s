@@ -1,0 +1,17 @@
+diff --git a/init/init_exynos3830.cpp b/init/init_exynos3830.cpp
+index eed467f..124ea0f 100644
+--- a/init/init_exynos3830.cpp
++++ b/init/init_exynos3830.cpp
+@@ -48,6 +48,12 @@ static void set_ro_build_prop(const string &prop, const string &value, bool prod
+ }
+ 
+ void vendor_load_properties() {
++    // Recovery: bypass OTA updater-script build-date downgrade check (E3003).
++    if (GetProperty("ro.boot.mode", "") == "recovery" ||
++        GetProperty("ro.bootmode", "") == "recovery") {
++        property_override("ro.build.date.utc", "0");
++    }
++
+     string model = GetProperty("ro.boot.product.model", "");
+     if (model.empty()) {
+         model = GetProperty("ro.boot.em.model", "");
