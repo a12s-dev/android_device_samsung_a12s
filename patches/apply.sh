@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-apply local LineageOS 24 patches after repo sync.
+# Re-apply local PixelOS 17 QPR2 patches after repo sync.
 # Usage: ./apply.sh [TREE_ROOT]   (TREE_ROOT defaults to current directory)
 set -euo pipefail
 ROOT="${1:-$(pwd)}"
@@ -25,3 +25,4 @@ apply_one "hardware/samsung_slsi-linaro/camera" "$HERE/0004-camera-n23-a12s-gc50
 apply_one "packages/apps/Aperture" "$HERE/0005-aperture-mfnr-ltm-low-fps.patch"
 apply_one "system/libbase" "$HERE/0006-libbase-trim-string-compat.patch"
 apply_one "hardware/samsung_slsi/scsc_wifibt/wifi_hal" "$HERE/0007-wifi-hal-slsi-fix-lls-peer-bssload-and-bounds.patch"
+apply_one "hardware/samsung" "$HERE/0008-hardware-samsung-drop-lineage-sdk-dep.patch"
