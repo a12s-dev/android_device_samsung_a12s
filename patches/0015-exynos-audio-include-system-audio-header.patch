@@ -1,0 +1,12 @@
+diff --git a/libaudio/audiohal_comv1/odm_specific/audio_odm_tables.h b/libaudio/audiohal_comv1/odm_specific/audio_odm_tables.h
+--- a/libaudio/audiohal_comv1/odm_specific/audio_odm_tables.h
++++ b/libaudio/audiohal_comv1/odm_specific/audio_odm_tables.h
+@@ -18,6 +18,8 @@
+ #ifndef __ODM_AUDIOHAL_TABLE_H__
+ #define __ODM_AUDIOHAL_TABLE_H__
+ 
++#include <system/audio.h>
++
+ /*
+  * This header includes ODM specific table and variable for AudioHAL and AudioProxy
+  */

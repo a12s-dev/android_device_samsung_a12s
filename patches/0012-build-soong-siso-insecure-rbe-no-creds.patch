@@ -1,0 +1,19 @@
+diff --git a/ui/build/rbe.go b/ui/build/rbe.go
+--- a/ui/build/rbe.go
++++ b/ui/build/rbe.go
+@@ -125,8 +125,13 @@ func setSisoCredentialHelper(ctx Context, config Config) error {
+ 	case "RBE_use_google_prod_creds":
+ 		ctx.Verbosef("Using google prod credentials\n")
+ 	default:
+-		ctx.Verbosef("Using google application default credentials\n")
+-		config.environ.Set("SISO_CREDENTIAL_HELPER", "google-application-default")
++		if config.Environment().IsEnvTrue("RBE_service_no_security") {
++			ctx.Verbosef("Using RBE service without security\n")
++			config.environ.Set("SISO_CREDENTIAL_HELPER", "mTLS")
++		} else {
++			ctx.Verbosef("Using google application default credentials\n")
++			config.environ.Set("SISO_CREDENTIAL_HELPER", "google-application-default")
++		}
+ 	}
+ 	return nil
+ }

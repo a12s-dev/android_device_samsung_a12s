@@ -1,0 +1,14 @@
+diff --git a/ui/build/soong.go b/ui/build/soong.go
+--- a/ui/build/soong.go
++++ b/ui/build/soong.go
+@@ -837,6 +837,9 @@ func Bootstrap(ctx Context, config Config, extraFiles []string) {
+ 					} else {
+ 						if service, ok := config.environ.Get("RBE_service"); ok {
+ 							ninjaArgs = append(ninjaArgs, "--reapi_address", service)
+ 						}
++						if config.Environment().IsEnvTrue("RBE_service_no_security") {
++							ninjaArgs = append(ninjaArgs, "--reapi_insecure")
++						}
+ 					}
+ 					if config.EnableSisoRacing() {
+ 						sisoExperiments = append(sisoExperiments, "racing")

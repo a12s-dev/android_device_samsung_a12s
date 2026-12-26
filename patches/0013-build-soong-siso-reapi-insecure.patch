@@ -1,0 +1,13 @@
+diff --git a/ui/build/ninja.go b/ui/build/ninja.go
+--- a/ui/build/ninja.go
++++ b/ui/build/ninja.go
+@@ -171,6 +171,9 @@ func Ninja(ctx Context, config Config, sandboxConfig *sandboxConfig) *Cmd {
+ 				if service, ok := config.environ.Get("RBE_service"); ok {
+ 					args = append(args, "--reapi_address", service)
+ 				}
++				if config.Environment().IsEnvTrue("RBE_service_no_security") {
++					args = append(args, "--reapi_insecure")
++				}
+ 			}
+ 
+ 			if addr, ok := config.Environment().Get("SISO_COLLECTOR_ADDR"); ok {

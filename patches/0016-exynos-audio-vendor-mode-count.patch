@@ -1,0 +1,16 @@
+diff --git a/include/libaudio/audiohal_comv1/audio_definition.h b/include/libaudio/audiohal_comv1/audio_definition.h
+--- a/include/libaudio/audiohal_comv1/audio_definition.h
++++ b/include/libaudio/audiohal_comv1/audio_definition.h
+@@ -16,6 +16,12 @@
+ #ifndef __EXYNOS_AUDIOHAL_DEFINITION_H__
+ #define __EXYNOS_AUDIOHAL_DEFINITION_H__
+ 
++#include <system/audio.h>
++
++#ifndef AUDIO_MODE_CNT
++#define AUDIO_MODE_CNT (AUDIO_MODE_ASSISTANT_CONVERSATION + 1)
++#endif
++
+ #include "audio_odm_definition.h"
+ 
+ /*

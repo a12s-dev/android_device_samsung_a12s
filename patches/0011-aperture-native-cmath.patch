@@ -1,0 +1,12 @@
+diff --git a/app/native/src/aperture_camera_engine.cpp b/app/native/src/aperture_camera_engine.cpp
+index de9b077..958de99 100644
+--- a/app/native/src/aperture_camera_engine.cpp
++++ b/app/native/src/aperture_camera_engine.cpp
+@@ -22,6 +22,7 @@
+ #include <time.h>
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <vector>
+ 
+ #define ALOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)

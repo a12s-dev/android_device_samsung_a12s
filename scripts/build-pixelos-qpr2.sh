@@ -3,6 +3,9 @@
 # Usage: ./device/samsung/a12s/scripts/build-pixelos-qpr2.sh [userdebug|user|eng]
 set -euo pipefail
 
+# Child bash processes would re-source ServerHive's BASH_ENV profile and force ninja.
+unset BASH_ENV
+
 VARIANT="${1:-userdebug}"
 ROOT="$(pwd)"
 
@@ -14,6 +17,10 @@ fi
 # Re-apply device/HAL patches idempotently
 "$ROOT/device/samsung/a12s/patches/apply.sh" "$ROOT"
 
+# QPR2 defaults to Siso; override the ServerHive profile's SOONG_NINJA=ninja
+export SOONG_NINJA=siso
+export SRA_ALLOW_SISO=1
+
 # Fast-build caching defaults (ccache + kernel LRU cache + optional local bazel-remote Siso RBE)
 export USE_CCACHE=1
 export CCACHE_EXEC="${CCACHE_EXEC:-$(command -v ccache || true)}"
@@ -24,8 +31,10 @@ mkdir -p "$KERNEL_CACHE_DIR"
 if [ -z "${USE_RBE:-}" ] && (exec 3<>/dev/tcp/127.0.0.1/9092) 2>/dev/null; then
     exec 3>&-
     export USE_RBE=true
-    export USE_RBEPROXY=false
     export RBE_service=127.0.0.1:9092
+fi
+if [ -n "${USE_RBE:-}" ] && [ "${USE_RBE}" != "false" ] && [ "${USE_RBE}" != "0" ]; then
+    export USE_RBEPROXY=false
 fi
 
 # Keep soong_build memory bounded on smaller hosts while leaving high-RAM servers unconstrained
@@ -42,4 +51,4 @@ source build/envsetup.sh
 lunch "custom_a12s-cp4a-${VARIANT}"
 set -u
 
-m pixelos -j"$(nproc --all)"
+m pixelos

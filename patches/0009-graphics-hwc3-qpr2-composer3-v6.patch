@@ -1,0 +1,64 @@
+diff --git a/base/hwc3/Android.bp b/base/hwc3/Android.bp
+index 057bb61..946a665 100644
+--- a/base/hwc3/Android.bp
++++ b/base/hwc3/Android.bp
+@@ -60,7 +60,7 @@ cc_binary {
+ 
+     shared_libs: [
+         "android.hardware.graphics.allocator@2.0",
+-        "android.hardware.graphics.composer3-V4-ndk",
++        "android.hardware.graphics.composer3-V6-ndk",
+         "android.hardware.graphics.composer@2.1-resources",
+         "android.hardware.graphics.composer@2.2-resources",
+         "android.hardware.graphics.composer@2.4",
+@@ -82,7 +82,7 @@ cc_binary {
+     ],
+ 
+     header_libs: [
+-        "android.hardware.graphics.composer3-command-buffer",
++        "android.hardware.graphics.composer3-command-buffer-V6",
+         "libhdrinterface_header",
+     ] + select(soong_config_variable("exynos_hwc", "uses_display_color_interface"), {
+         true: ["libdisplaycolor_interface"],
+diff --git a/base/hwc3/ComposerClient.cpp b/base/hwc3/ComposerClient.cpp
+index 6a80426..2c8b40b 100644
+--- a/base/hwc3/ComposerClient.cpp
++++ b/base/hwc3/ComposerClient.cpp
+@@ -103,6 +103,11 @@ ndk::ScopedAStatus ComposerClient::getLuts(int64_t display, const std::vector<Bu
+     return ndk::ScopedAStatus::fromStatus(EX_UNSUPPORTED_OPERATION);
+ }
+ 
++ndk::ScopedAStatus ComposerClient::getDisplayKnownVsyncSample(int64_t /* display */,
++                                                              VsyncSample* /* sample */) {
++    return ndk::ScopedAStatus::fromServiceSpecificError(EX_UNSUPPORTED);
++}
++
+ ndk::ScopedAStatus ComposerClient::destroyLayer(int64_t display, int64_t layer) {
+     DEBUG_DISPLAY_FUNC(display);
+     auto err = mHal->destroyLayer(display, layer);
+diff --git a/base/hwc3/ComposerClient.h b/base/hwc3/ComposerClient.h
+index b58a86b..eb6ec6f 100644
+--- a/base/hwc3/ComposerClient.h
++++ b/base/hwc3/ComposerClient.h
+@@ -144,6 +144,8 @@ public:
+                                             const drm::HdcpLevels& levels) override;
+     ndk::ScopedAStatus getLuts(int64_t display, const std::vector<Buffer>&,
+                                std::vector<Luts>*) override;
++    ndk::ScopedAStatus getDisplayKnownVsyncSample(int64_t display,
++                                                  VsyncSample* sample) override;
+ 
+ protected:
+     ::ndk::SpAIBinder createBinder() override;
+diff --git a/base/hwc3/hwc3-default.xml b/base/hwc3/hwc3-default.xml
+index 911f7f8..7b1dc68 100644
+--- a/base/hwc3/hwc3-default.xml
++++ b/base/hwc3/hwc3-default.xml
+@@ -1,7 +1,7 @@
+ <manifest version="1.0" type="device">
+     <hal format="aidl">
+         <name>android.hardware.graphics.composer3</name>
+-        <version>3</version>
++        <version>6</version>
+         <interface>
+             <name>IComposer</name>
+             <instance>default</instance>

@@ -1,0 +1,32 @@
+diff --git a/gralloc/gralloc4/interfaces/libs/drmutils/Android.bp b/gralloc/gralloc4/interfaces/libs/drmutils/Android.bp
+index 9161738..ccd9eba 100644
+--- a/gralloc/gralloc4/interfaces/libs/drmutils/Android.bp
++++ b/gralloc/gralloc4/interfaces/libs/drmutils/Android.bp
+@@ -36,8 +36,10 @@ cc_library_static {
+     header_libs: [
+         "libgralloc4_headers_exynos",
+     ],
+-    include_dirs: [
++    local_include_dirs: [
+         ".",
++    ],
++    include_dirs: [
+         "hardware/samsung_slsi-linaro/exynos/include",
+     ],
+     export_include_dirs: [
+diff --git a/libexynosgraphicbuffer/gralloc3/drmutils/Android.bp b/libexynosgraphicbuffer/gralloc3/drmutils/Android.bp
+index 3a07ee3..21123a5 100644
+--- a/libexynosgraphicbuffer/gralloc3/drmutils/Android.bp
++++ b/libexynosgraphicbuffer/gralloc3/drmutils/Android.bp
+@@ -33,8 +33,10 @@ cc_library_static {
+     header_libs: [
+         "//hardware/samsung_slsi-linaro/exynos/gralloc/gralloc3:libgralloc3_headers_exynos",
+     ],
+-    include_dirs: [
++    local_include_dirs: [
+         ".",
++    ],
++    include_dirs: [
+         "hardware/samsung_slsi-linaro/exynos/include",
+     ],
+     export_include_dirs: [
