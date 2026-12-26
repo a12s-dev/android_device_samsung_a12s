@@ -42,6 +42,10 @@ PRODUCT_SYSTEM_PROPERTIES += \
     ro.launcher.blur.appLaunch=0 \
     ro.launcher.depth.widget=false
 
+## Android 17 QPR2 (26Q3+) NetBpfLoad requires kernel >= 5.15.136
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.bpf.kver_override=5.15.148
+
 ## Device identifier, this must come after all inclusions
 PRODUCT_DEVICE := a12s
 PRODUCT_NAME := custom_a12s
